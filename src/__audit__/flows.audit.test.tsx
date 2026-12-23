@@ -39,6 +39,8 @@ vi.mock('../lib/useScans', async () => {
 
 beforeEach(() => {
   consoleErrors = []
+  // Settings persists to localStorage — start every test from defaults.
+  window.localStorage.clear()
   vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     consoleErrors.push(args)
   })
@@ -101,35 +103,46 @@ const FAILING_SAMPLE = [
 // ---------------------------------------------------------------------------
 
 describe('Dashboard', () => {
-  it('renders summary cards with accurate sample-derived totals', () => {
+  // The Dashboard was upgraded into a Security Overview (real Supabase
+  // aggregates; no sample numbers). In this suite Supabase is not
+  // configured, so the page must show the honest demo state — accuracy of
+  // the real aggregates is covered by overviewFlow.audit.test.tsx against
+  // in-memory tables.
+  it('renders quick actions and the New Scan CTA', () => {
     renderAt('/')
-    // SAMPLE_SCANS: 8 scans, findings 3+1+0+2+5+0+4+2 = 17,
-    // files 48+21+64+12+137+33+58+91 = 464.
-    const total = screen.getByText('Total Scans').parentElement!
-    expect(total.textContent).toContain('8')
-    const findings = screen.getByText('Potential Findings').parentElement!
-    expect(findings.textContent).toContain('17')
-    const files = screen.getByText('Files Scanned').parentElement!
-    expect(files.textContent).toContain('464')
+    expect(screen.getByRole('link', { name: /Start Secret Scan/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Open Website Security/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /View Findings Center/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /View Security Reports/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /New Scan/ })).toBeTruthy()
   })
 
-  it('shows exactly the 5 most recent scans in Recent Activity', () => {
+  it('quick actions navigate to their real pages', async () => {
     renderAt('/')
-    expect(screen.getByText('api-gateway-service')).toBeTruthy()
-    expect(screen.getByText('frontend-config')).toBeTruthy()
-    expect(screen.getByText('payments-module')).toBeTruthy()
-    expect(screen.getByText('ci-deploy-scripts')).toBeTruthy()
-    expect(screen.getByText('legacy-auth')).toBeTruthy()
-    // Older sample scans must not appear.
-    expect(screen.queryByText('marketing-site')).toBeNull()
-    expect(screen.queryByText('mobile-sdk')).toBeNull()
-    expect(screen.getByText('yesterday')).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: /Start Secret Scan/ }))
+    expect(screen.getByText('Paste Code')).toBeTruthy()
+
+    renderAt('/findings')
+    expect(screen.getByRole('heading', { name: 'Findings Center' })).toBeTruthy()
+    expect(await screen.findByText('Findings Center unavailable in demo mode')).toBeTruthy()
   })
 
-  it('labels sample data and demo mode honestly', () => {
+  it('Security Reports quick action opens the Reports page', async () => {
     renderAt('/')
-    expect(screen.getByText('Sample data')).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: /View Security Reports/ }))
+    expect(screen.getByRole('heading', { name: 'Security Reports' })).toBeTruthy()
+    expect(await screen.findByText('Reports unavailable in demo mode')).toBeTruthy()
+  })
+
+  it('labels demo mode honestly — no fabricated statistics', async () => {
+    renderAt('/')
+    // AppLayout demo banner + the overview's own honest empty state.
     expect(screen.getByText(/Demo mode/)).toBeTruthy()
+    expect(await screen.findByText('Overview unavailable in demo mode')).toBeTruthy()
+    // The real-data sections must not render invented zeros or sample rows.
+    expect(screen.queryByText('Verified websites')).toBeNull()
+    expect(screen.queryByText('Security posture score')).toBeNull()
+    expect(screen.queryByText('api-gateway-service')).toBeNull()
   })
 
   it('New Scan button navigates to the New Scan page', () => {
@@ -139,17 +152,11 @@ describe('Dashboard', () => {
     expect(document.querySelector('textarea')).toBeTruthy()
   })
 
-  it('"View all" navigates to Scan History', () => {
-    renderAt('/')
-    fireEvent.click(screen.getByRole('button', { name: /View all/ }))
-    expect(screen.getByPlaceholderText('Search scans by name…')).toBeTruthy()
-  })
-
-  it('renders the empty state when there are no scans', () => {
+  it('renders the demo empty state instead of sample numbers', async () => {
     scanOverride.value = []
     renderAt('/')
-    expect(screen.getByText('No scans yet')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Start a scan/ })).toBeTruthy()
+    expect(await screen.findByText('Overview unavailable in demo mode')).toBeTruthy()
+    expect(screen.queryByText('Total Scans')).toBeNull()
   })
 
   it('produces no console errors/warnings on render', () => {
@@ -465,13 +472,19 @@ describe('Settings', () => {
   it('toggles actually flip state', () => {
     renderAt('/settings')
     const switches = screen.getAllByRole('switch')
-    expect(switches).toHaveLength(2)
+    // 2 pre-existing Settings toggles + 9 notification preference toggles.
+    expect(switches).toHaveLength(11)
     expect(switches[0].getAttribute('aria-checked')).toBe('true')
     fireEvent.click(switches[0])
     expect(switches[0].getAttribute('aria-checked')).toBe('false')
     expect(switches[1].getAttribute('aria-checked')).toBe('false')
     fireEvent.click(switches[1])
     expect(switches[1].getAttribute('aria-checked')).toBe('true')
+    // Notification toggles are individually labelled and flip too.
+    const high = screen.getByRole('switch', { name: 'High severity alerts' })
+    expect(high.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(high)
+    expect(high.getAttribute('aria-checked')).toBe('true')
   })
 
   it('workspace save and clear-cache buttons respond with toasts', async () => {
@@ -502,24 +515,30 @@ describe('Settings', () => {
 // ---------------------------------------------------------------------------
 
 describe('Navigation', () => {
-  it('every sidebar item navigates to its page', () => {
+  it('every sidebar item navigates to its page', async () => {
     renderAt('/')
-    fireEvent.click(screen.getByRole('link', { name: 'New Scan' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Secret Scanner' }))
     expect(screen.getByText('Paste Code')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('link', { name: 'Scan History' }))
     expect(screen.getByPlaceholderText('Search scans by name…')).toBeTruthy()
 
+    fireEvent.click(screen.getByRole('link', { name: 'Findings Center' }))
+    expect(screen.getByRole('heading', { name: 'Findings Center' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Security Reports' }))
+    expect(screen.getByRole('heading', { name: 'Security Reports' })).toBeTruthy()
+
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
     expect(screen.getByRole('heading', { name: 'Profile' })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
-    expect(screen.getByText(/overview of your security scans/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    expect(await screen.findByText('Overview unavailable in demo mode')).toBeTruthy()
   })
 
-  it('unknown routes fall back to Overview', () => {
+  it('unknown routes fall back to Overview', async () => {
     renderAt('/definitely/not/a/route')
-    expect(screen.getByText(/overview of your security scans/i)).toBeTruthy()
+    expect(await screen.findByText('Overview unavailable in demo mode')).toBeTruthy()
   })
 
   it('mobile drawer opens, navigates, and closes on selection', () => {
@@ -538,7 +557,7 @@ describe('Navigation', () => {
     renderAt('/')
     fireEvent.click(screen.getByRole('link', { name: 'Scan History' }))
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     expect(consoleErrors).toEqual([])
   })
 })

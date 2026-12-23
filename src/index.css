@@ -50,3 +50,26 @@
 *::-webkit-scrollbar-thumb:hover {
   background-color: #c2c6ce;
 }
+
+/* Print / Export PDF — hide app chrome, keep the report */
+@media print {
+  aside,
+  button,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: #fff !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .shadow-card {
+    box-shadow: none !important;
+  }
+  a[href]::after {
+    content: none !important;
+  }
+}

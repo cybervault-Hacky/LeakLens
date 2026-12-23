@@ -1,18 +1,121 @@
 import { useState, type ReactNode } from 'react'
-import { Building2, Check, ShieldCheck, Trash2, User } from 'lucide-react'
+import { Building2, Check, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Button } from '../components/ui/Button'
 import { TextField } from '../components/ui/TextField'
 import { Toggle } from '../components/ui/Toggle'
 import { useToast } from '../components/ui/Toast'
+import { NotificationSection } from '../components/settings/NotificationSection'
+import { EVENT_CALENDAR, SUPPORTED_COUNTRIES } from '../lib/seasonal/events'
+import {
+  loadSeasonalPreference,
+  saveSeasonalPreference,
+} from '../lib/seasonal/store'
+import type { SeasonalPreference } from '../lib/seasonal/types'
 
+const SETTINGS_KEY = 'leaklens.settings.v1'
+
+interface SavedSettings {
+  name: string
+  email: string
+  workspace: string
+  localOnly: boolean
+  summaries: boolean
+}
+
+const DEFAULTS: SavedSettings = {
+  name: 'Jordan Doe',
+  email: 'jordan@leaklens.dev',
+  workspace: 'Personal Workspace',
+  localOnly: true,
+  summaries: false,
+}
+
+function loadSettings(): SavedSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY)
+    if (!raw) return DEFAULTS
+    const parsed = JSON.parse(raw) as Partial<SavedSettings>
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name : DEFAULTS.name,
+      email: typeof parsed.email === 'string' ? parsed.email : DEFAULTS.email,
+      workspace: typeof parsed.workspace === 'string' ? parsed.workspace : DEFAULTS.workspace,
+      localOnly: typeof parsed.localOnly === 'boolean' ? parsed.localOnly : DEFAULTS.localOnly,
+      summaries: typeof parsed.summaries === 'boolean' ? parsed.summaries : DEFAULTS.summaries,
+    }
+  } catch {
+    return DEFAULTS
+  }
+}
+
+/**
+ * Settings — every control writes to localStorage for real: saves only
+ * toast success after the write is confirmed, toggles persist
+ * immediately, and "Clear local cache" actually clears (then restores
+ * defaults). These are device-local preferences, not a synced account.
+ */
 export function Settings() {
   const toast = useToast()
-  const [name, setName] = useState('Jordan Doe')
-  const [email, setEmail] = useState('jordan@leaklens.dev')
-  const [workspace, setWorkspace] = useState('Personal Workspace')
-  const [localOnly, setLocalOnly] = useState(true)
-  const [summaries, setSummaries] = useState(false)
+  const [saved] = useState<SavedSettings>(loadSettings)
+  const [name, setName] = useState(saved.name)
+  const [email, setEmail] = useState(saved.email)
+  const [workspace, setWorkspace] = useState(saved.workspace)
+  const [localOnly, setLocalOnly] = useState(saved.localOnly)
+  const [summaries, setSummaries] = useState(saved.summaries)
+  const [seasonal, setSeasonal] = useState<SeasonalPreference>(loadSeasonalPreference)
+
+  function updateSeasonal(patch: Partial<SeasonalPreference>) {
+    const next = saveSeasonalPreference({ ...seasonal, ...patch })
+    setSeasonal(next)
+  }
+
+  function persist(next: SavedSettings): boolean {
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+      return true
+    } catch (e) {
+      console.error('[LeakLens] settings persist failed —', e instanceof Error ? e.message : e)
+      toast(`Couldn’t save settings: ${e instanceof Error ? e.message : String(e)}`, 'info')
+      return false
+    }
+  }
+
+  function saveProfile() {
+    if (persist({ name, email, workspace, localOnly, summaries })) {
+      toast('Profile saved', 'success')
+    }
+  }
+
+  function saveWorkspace() {
+    if (persist({ name, email, workspace, localOnly, summaries })) {
+      toast('Workspace updated', 'success')
+    }
+  }
+
+  function toggleLocalOnly(value: boolean) {
+    setLocalOnly(value)
+    persist({ name, email, workspace, localOnly: value, summaries })
+  }
+
+  function toggleSummaries(value: boolean) {
+    setSummaries(value)
+    persist({ name, email, workspace, localOnly, summaries: value })
+  }
+
+  function clearCache() {
+    try {
+      window.localStorage.removeItem(SETTINGS_KEY)
+    } catch (e) {
+      console.error('[LeakLens] settings clear failed —', e instanceof Error ? e.message : e)
+    }
+    // Restore defaults so the visible state matches what was cleared.
+    setName(DEFAULTS.name)
+    setEmail(DEFAULTS.email)
+    setWorkspace(DEFAULTS.workspace)
+    setLocalOnly(DEFAULTS.localOnly)
+    setSummaries(DEFAULTS.summaries)
+    toast('Local cache cleared', 'success')
+  }
 
   return (
     <div className="space-y-6">
@@ -37,7 +140,7 @@ export function Settings() {
           />
         </div>
         <div className="pt-1">
-          <Button onClick={() => toast('Profile saved', 'success')}>Save changes</Button>
+          <Button onClick={saveProfile}>Save changes</Button>
         </div>
       </Section>
 
@@ -54,18 +157,95 @@ export function Settings() {
         <SettingRow
           title="Process code locally"
           description="Keep source and secrets in your browser. Recommended for security."
-          control={<Toggle checked={localOnly} onChange={setLocalOnly} />}
+          control={<Toggle checked={localOnly} onChange={toggleLocalOnly} />}
         />
         <SettingRow
           title="Weekly scan summaries"
-          description="A short email recap of your scans and findings."
-          control={<Toggle checked={summaries} onChange={setSummaries} />}
+          description="Preference saved on this device. Email delivery is not configured yet — no emails are sent."
+          control={<Toggle checked={summaries} onChange={toggleSummaries} />}
         />
         <div className="pt-1">
-          <Button variant="secondary" onClick={() => toast('Workspace updated', 'success')}>
+          <Button variant="secondary" onClick={saveWorkspace}>
             Save workspace
           </Button>
         </div>
+      </Section>
+
+      <NotificationSection />
+
+      <Section
+        icon={<Sparkles className="h-4 w-4" />}
+        title="Seasonal Experience"
+        description="Subtle, optional decorations for relevant occasions — never changes the layout."
+      >
+        <SettingRow
+          title="Decorations"
+          description="Automatic follows your country and the event calendar; On always allows them; Off removes them completely."
+          control={
+            <div className="flex gap-1 rounded-lg border border-line bg-white p-1" role="group" aria-label="Seasonal decorations mode">
+              {(['automatic', 'on', 'off'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={seasonal.mode === mode}
+                  onClick={() => updateSeasonal({ mode })}
+                  className={
+                    seasonal.mode === mode
+                      ? 'rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white focus-ring'
+                      : 'rounded-md px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:text-ink focus-ring'
+                  }
+                >
+                  {mode === 'automatic' ? 'Automatic' : mode === 'on' ? 'On' : 'Off'}
+                </button>
+              ))}
+            </div>
+          }
+        />
+        <SettingRow
+          title="Country preference"
+          description="Optional manual override — used instead of automatic country detection (country-level only, no GPS)."
+          control={
+            <select
+              aria-label="Country preference"
+              value={seasonal.country ?? ''}
+              onChange={(e) => updateSeasonal({ country: e.target.value || null })}
+              disabled={seasonal.mode === 'off'}
+              className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
+            >
+              <option value="">Auto-detect</option>
+              {SUPPORTED_COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          }
+        />
+        <SettingRow
+          title="Preview an event"
+          description="Test any supported celebration without waiting for its date — previews are device-local."
+          control={
+            <select
+              aria-label="Preview seasonal event"
+              value={seasonal.previewEventId ?? ''}
+              onChange={(e) => updateSeasonal({ previewEventId: e.target.value || null })}
+              disabled={seasonal.mode === 'off'}
+              className="max-w-[15rem] rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
+            >
+              <option value="">Live schedule</option>
+              {EVENT_CALENDAR.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} — {e.summary}
+                </option>
+              ))}
+            </select>
+          }
+        />
+        <p className="text-xs text-ink-subtle">
+          Decorations render as a separate overlay with pointer-events disabled. Country detection
+          uses country-level IP services only (never GPS) and is cached on this device for seven
+          days. Disabling removes every decoration and changes nothing else.
+        </p>
       </Section>
 
       <Section
@@ -94,7 +274,7 @@ export function Settings() {
           <Button
             variant="secondary"
             leftIcon={<Trash2 className="h-4 w-4" />}
-            onClick={() => toast('Local cache cleared', 'success')}
+            onClick={clearCache}
           >
             Clear local cache
           </Button>

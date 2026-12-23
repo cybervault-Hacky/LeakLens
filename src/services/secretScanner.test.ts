@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SLACK_BOT_TOKEN, STRIPE_LIVE_KEY, STRIPE_TEST_KEY } from '../lib/syntheticSecrets'
-import { scanSource } from './secretScanner'
+import { ruleTextFor, scanSource } from './secretScanner'
 
 // ---------------------------------------------------------------------------
 // Positive detections
@@ -233,5 +233,32 @@ describe('line numbers and deduplication', () => {
     expect(findings[0]!.remediation.length).toBeGreaterThan(20)
     expect(['critical', 'high', 'medium', 'low']).toContain(findings[0]!.severity)
     expect(['high', 'medium', 'low']).toContain(findings[0]!.confidence)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Rule text lookup (Findings Center / reports explanation cards)
+// ---------------------------------------------------------------------------
+
+describe('ruleTextFor', () => {
+  it('returns the engine-own explanation and remediation for specific rules', () => {
+    const aws = ruleTextFor('AWS Access Key ID')
+    expect(aws).not.toBeNull()
+    expect(aws!.explanation).toContain('AWS access key ID')
+    expect(aws!.remediation).toContain('Rotate the key immediately')
+  })
+
+  it('maps every "Hardcoded *" category onto the shared generic rule', () => {
+    const a = ruleTextFor('Hardcoded Generic Secret')
+    const b = ruleTextFor('Hardcoded Another Label')
+    expect(a).not.toBeNull()
+    expect(b).not.toBeNull()
+    expect(a).toEqual(b)
+  })
+
+  it('returns null for categories no rule covers — never invents text', () => {
+    expect(ruleTextFor('Totally Unknown Finding')).toBeNull()
+    expect(ruleTextFor('')).toBeNull()
+    expect(ruleTextFor('hardcoded lowercase')).toBeNull()
   })
 })

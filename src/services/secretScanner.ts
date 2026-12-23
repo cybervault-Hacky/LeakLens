@@ -385,4 +385,21 @@ export function scanSource(source: string, fileName: string | null = null): Find
   return findings
 }
 
+/**
+ * Look up a detection rule's explanation/remediation by the category label
+ * stored on a saved finding (`scan_findings.type`). Pure read-only helper —
+ * the detection engine itself is unchanged. Returns null for labels that
+ * no longer map to a rule (older data), so callers can show an honest
+ * "not recorded" instead of inventing text.
+ */
+export function ruleTextFor(category: string): { explanation: string; remediation: string } | null {
+  const specific = SPECIFIC_RULES.find((rule) => rule.category === category)
+  if (specific) return { explanation: specific.explanation, remediation: specific.remediation }
+  // Generic findings are stored as "Hardcoded <label>" but share one rule.
+  if (category.startsWith('Hardcoded ')) {
+    return { explanation: GENERIC_RULE.explanation, remediation: GENERIC_RULE.remediation }
+  }
+  return null
+}
+
 export const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low']

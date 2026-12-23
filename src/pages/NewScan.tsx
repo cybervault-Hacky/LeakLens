@@ -15,6 +15,7 @@ import { Button } from '../components/ui/Button'
 import { ConfidenceTag, SeverityBadge } from '../components/ui/SeverityBadge'
 import { useToast } from '../components/ui/Toast'
 import { saveScan } from '../lib/persistence'
+import { emitNotification } from '../lib/notifications'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { cn } from '../lib/utils'
 import { scanSource, type Finding } from '../services/secretScanner'
@@ -78,13 +79,20 @@ export function NewScan() {
     void saveScan({ name: scanName, filesScanned: 1, findings: result }).then((res) => {
       if (res.ok) {
         toast('Scan saved to history', 'success')
+        // Server-side notification engine: only signals the just-saved scan;
+        // all content, dedupe and email decisions happen on the server.
+        if (res.scanId && result.length > 0) {
+          void emitNotification({ eventType: 'secret_leak', scanId: res.scanId })
+        }
       } else if (res.reason === 'auth') {
         toast(
           "Couldn't save to history — enable Anonymous sign-ins in your Supabase project.",
           'info',
         )
       } else if (res.reason === 'save') {
-        toast("Scan completed, but saving it to history failed.", 'info')
+        // Show the actual database error instead of a generic failure.
+        const detail = (res.detail ?? 'unknown error').slice(0, 160)
+        toast(`Scan completed, but saving it to history failed: ${detail}`, 'info')
       }
     })
   }

@@ -3,6 +3,8 @@ import { Outlet } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Logo } from '../ui/Logo'
+import { NotificationBell } from '../notifications/NotificationBell'
+import { SeasonalMount } from '../seasonal/SeasonalMount'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
 export function AppLayout() {
@@ -37,13 +39,16 @@ export function AppLayout() {
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-ink">LeakLens</span>
         </div>
-        <button
-          onClick={() => setOpen(true)}
-          className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-black/[0.04] focus-ring"
-          aria-label="Open navigation"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <NotificationBell />
+          <button
+            onClick={() => setOpen(true)}
+            className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-black/[0.04] focus-ring"
+            aria-label="Open navigation"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* Main content */}
@@ -58,6 +63,11 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Seasonal decorations: a fixed, pointer-events-none overlay that
+          never participates in layout (see components/seasonal). Renders
+          nothing when disabled or when no event applies. */}
+      <SeasonalMount />
     </div>
   )
 }
