@@ -9,6 +9,25 @@
       content="LeakLens — catch secrets before they leak. A browser-based secret-leak scanner for developers."
     />
     <title>LeakLens — Catch secrets before they leak</title>
+    <meta name="theme-color" content="#f7f8fa" />
+    <!-- Apply the stored / system theme before first paint (no theme flash).
+         Mirrors resolveTheme() in src/lib/theme.ts. -->
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('leaklens.theme.v1')
+          var dark =
+            pref === 'dark' ||
+            (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.toggle('dark', dark)
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', dark ? '#0a0b0d' : '#f7f8fa')
+        } catch (e) {
+          /* storage unavailable: default light theme from CSS */
+        }
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

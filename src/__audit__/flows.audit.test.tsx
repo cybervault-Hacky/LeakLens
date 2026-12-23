@@ -460,8 +460,7 @@ describe('Scan History', () => {
 describe('Settings', () => {
   it('profile fields are editable and Save shows confirmation', async () => {
     renderAt('/settings')
-    const nameInput = screen.getByDisplayValue('Jordan Doe') as HTMLInputElement
-    expect(nameInput.value).toBe('Jordan Doe')
+    const nameInput = screen.getByLabelText('Display name') as HTMLInputElement
     fireEvent.change(nameInput, { target: { value: 'Alex Smith' } })
     expect(nameInput.value).toBe('Alex Smith')
 

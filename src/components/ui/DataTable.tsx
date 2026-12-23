@@ -36,7 +36,7 @@ export function DataTable<T extends { id: string }>({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-line bg-[#fbfbfc]">
+            <tr className="border-b border-line bg-surface-2">
               {columns.map((c) => (
                 <th
                   key={c.key}
@@ -56,7 +56,7 @@ export function DataTable<T extends { id: string }>({
             {rows.map((row) => (
               <tr
                 key={row.id}
-                className="border-b border-line transition-colors last:border-0 hover:bg-[#fbfbfc]"
+                className="border-b border-line transition-colors last:border-0 hover:bg-surface-2"
               >
                 {columns.map((c) => (
                   <td

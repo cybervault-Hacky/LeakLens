@@ -13,11 +13,11 @@ import type { Category } from '../../../supabase/functions/website-scanner/index
 const CATEGORY_ORDER: Category[] = ['ssl', 'headers', 'dns', 'cookies', 'exposure', 'webapp']
 
 const statusPill: Record<ReportFinding['status'], string> = {
-  pass: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  warn: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  fail: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-  info: 'bg-black/[0.04] text-ink-muted ring-black/5',
-  not_tested: 'bg-slate-50 text-slate-600 ring-slate-500/20',
+  pass: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-400/20',
+  warn: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-600/20 dark:ring-amber-400/20',
+  fail: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-rose-600/20 dark:ring-rose-400/20',
+  info: 'bg-surface-2 text-ink-muted ring-black/5',
+  not_tested: 'bg-slate-50 dark:bg-slate-500/10 text-slate-600 ring-slate-500/20',
 }
 
 const statusLabel: Record<ReportFinding['status'], string> = {
@@ -38,8 +38,8 @@ const statusDot: Record<ReportFinding['status'], string> = {
 
 const kindBadge: Record<ReportFinding['kind'], string> = {
   confirmed: 'bg-ink text-white',
-  potential: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
-  informational: 'bg-black/[0.04] text-ink-muted ring-1 ring-inset ring-black/5',
+  potential: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-600/20 dark:ring-amber-400/20',
+  informational: 'bg-surface-2 text-ink-muted ring-1 ring-inset ring-black/5',
 }
 
 const kindLabel: Record<ReportFinding['kind'], string> = {
@@ -118,7 +118,7 @@ function CategoryBar({ label, score }: { label: string; score: number | null }) 
   return (
     <div className="flex items-center gap-3">
       <span className="w-32 shrink-0 truncate text-sm text-ink-muted">{label}</span>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
         <div
           className={cn(
             'h-full rounded-full',
@@ -171,13 +171,13 @@ export function WebsiteReport({ view }: { view: ReportView }) {
               className={cn(
                 'rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
                 view.mode === 'server'
-                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
-                  : 'bg-sky-50 text-sky-700 ring-sky-600/20',
+                  ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-400/20'
+                  : 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-sky-600/20 dark:ring-sky-400/20',
               )}
             >
               {view.mode === 'server' ? 'Server-side scan' : 'Browser-limited scan'}
             </span>
-            <span className="rounded-full bg-black/[0.04] px-2.5 py-1 text-xs font-medium text-ink-muted">
+            <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink-muted">
               {view.summary.total} checks
             </span>
           </div>
@@ -231,9 +231,9 @@ export function WebsiteReport({ view }: { view: ReportView }) {
 
       {/* Summary counts */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <SummaryTile label="Passed" value={view.summary.passed} tone="text-emerald-600" />
-        <SummaryTile label="Warnings" value={view.summary.warnings} tone="text-amber-600" />
-        <SummaryTile label="Failed" value={view.summary.failed} tone="text-rose-600" />
+        <SummaryTile label="Passed" value={view.summary.passed} tone="text-emerald-600 dark:text-emerald-400" />
+        <SummaryTile label="Warnings" value={view.summary.warnings} tone="text-amber-600 dark:text-amber-400" />
+        <SummaryTile label="Failed" value={view.summary.failed} tone="text-rose-600 dark:text-rose-400" />
         <SummaryTile label="Info" value={view.summary.info} tone="text-ink-muted" />
       </div>
 
@@ -312,7 +312,7 @@ function FindingRow({ finding: f }: { finding: ReportFinding }) {
           href={f.docUrl}
           target="_blank"
           rel="noreferrer"
-          className="focus-ring mt-2 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+          className="focus-ring mt-2 inline-block text-sm font-medium text-brand-600 hover:text-brand-700 dark:hover:text-brand-300"
         >
           Documentation →
         </a>

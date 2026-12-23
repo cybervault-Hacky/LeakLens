@@ -6,7 +6,9 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 /**
  * The app intentionally degrades gracefully when Supabase is not configured:
  * `supabase` is null and the UI falls back to sample data so nothing crashes
- * and no screen is left blank.
+ * and no screen is left blank. When Supabase IS configured, real Supabase
+ * Auth governs access — see `src/lib/AuthContext.tsx` and
+ * `src/components/auth/ProtectedRoute.tsx`.
  */
 export const isSupabaseConfigured = Boolean(url && anonKey)
 
@@ -15,51 +17,43 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
+        // PKCE so OAuth / email links return a `?code=` that
+        // /auth/callback can exchange explicitly (no implicit-flow tokens
+        // leaked into the URL fragment on shared devices).
+        flowType: 'pkce',
+        detectSessionInUrl: true,
       },
     })
   : null
 
 /**
- * Resolves the current user id, signing in anonymously if needed.
+ * Resolves the current authenticated user id from the persisted session.
  *
- * The database schema requires `auth.uid()` (user_id NOT NULL + RLS), so every
- * read/write must happen within a session. Anonymous sign-in must be enabled
- * in the Supabase dashboard; if it is not, this resolves to null and callers
- * surface a clear error instead of failing silently.
+ * Unlike the previous anonymous-visitor behaviour, this NEVER creates a
+ * session on its own: it returns the id only when a real session already
+ * exists (email/password or OAuth, persisted in localStorage by
+ * supabase-js). Callers that need data and get `null` must ask the user to
+ * sign in — anonymous sign-ins are no longer used to gate data access.
  *
- * The result (success or failure) is memoized for the lifetime of the page so
- * concurrent callers never create duplicate anonymous users.
+ * Anonymous users who were created under the old behaviour can be turned
+ * into permanent accounts without losing their rows: calling
+ * `supabase.auth.updateUser({ email, password })` on an anonymous session
+ * links the credentials to the SAME auth.users id (see
+ * `signUpWithEmail` in `src/lib/auth.ts`), so every row owned by that id
+ * stays attached.
  */
-let userIdPromise: Promise<string | null> | null = null
-
-export function ensureUserId(): Promise<string | null> {
-  if (!supabase) return Promise.resolve(null)
-  if (!userIdPromise) {
-    userIdPromise = (async () => {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession()
-        if (session) return session.user.id
-
-        const { data, error } = await supabase.auth.signInAnonymously()
-        if (error || !data.session) {
-          // Surface the actual auth error (message only — no credentials).
-          console.error(
-            '[LeakLens] anonymous sign-in failed —',
-            error?.message ?? 'no session returned',
-          )
-          return null
-        }
-        return data.session.user.id
-      } catch (e) {
-        console.error(
-          '[LeakLens] anonymous sign-in failed —',
-          e instanceof Error ? e.message : String(e),
-        )
-        return null
-      }
-    })()
+export async function ensureUserId(): Promise<string | null> {
+  if (!supabase) return null
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    return session?.user?.id ?? null
+  } catch (e) {
+    console.error(
+      '[LeakLens] session lookup failed —',
+      e instanceof Error ? e.message : String(e),
+    )
+    return null
   }
-  return userIdPromise
 }

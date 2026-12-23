@@ -78,7 +78,7 @@ export function NotificationSection() {
   return (
     <section className="rounded-xl border border-line bg-surface p-5 shadow-card sm:p-6">
       <div className="mb-5 flex items-start gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600">
           <Bell className="h-4 w-4" />
         </div>
         <div>
@@ -91,7 +91,7 @@ export function NotificationSection() {
 
       <div className="space-y-4">
         {/* Delivery address (from the auth account — never edited here) */}
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-white px-4 py-3">
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <Mail className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden="true" />
             <div className="min-w-0">
@@ -105,11 +105,11 @@ export function NotificationSection() {
           </div>
           {!loading && email && (
             emailVerified ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 <Check className="h-3.5 w-3.5" aria-hidden="true" /> Verified
               </span>
             ) : (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
                 <X className="h-3.5 w-3.5" aria-hidden="true" /> Unverified
               </span>
             )
@@ -228,14 +228,14 @@ export function NotificationSection() {
         />
 
         {/* Honest provider status (boolean from the engine — no secrets) */}
-        <div className="rounded-lg border border-line bg-[#fbfbfc] px-4 py-3 text-xs text-ink-muted">
+        <div className="rounded-lg border border-line bg-surface-2 px-4 py-3 text-xs text-ink-muted">
           {isDemo ? (
             <>Demo mode — connect Supabase to load and save notification preferences.</>
           ) : providerConfigured ? (
             <>Transactional email provider: configured. Emails are only sent to verified addresses.</>
           ) : (
             <>
-              Transactional email provider: <span className="font-medium text-amber-700">not configured</span>{' '}
+              Transactional email provider: <span className="font-medium text-amber-700 dark:text-amber-300">not configured</span>{' '}
               — no emails are sent until the operator sets RESEND_API_KEY. Alerts still appear in
               the notification centre and are recorded as “provider not configured”.
             </>
@@ -262,7 +262,7 @@ function SettingRow({
   control: ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-white px-4 py-3">
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3">
       <div>
         <p className="text-sm font-medium text-ink">{title}</p>
         <p className="mt-0.5 text-xs text-ink-muted">{description}</p>

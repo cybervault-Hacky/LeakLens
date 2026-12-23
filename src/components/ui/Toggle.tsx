@@ -22,7 +22,7 @@ export function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-ring',
-        checked ? 'bg-brand-600' : 'bg-[#d6d9df]',
+        checked ? 'bg-brand-600' : 'bg-line-strong',
         disabled && 'cursor-not-allowed opacity-50',
       )}
     >

@@ -43,7 +43,7 @@ export function AppLayout() {
           <NotificationBell />
           <button
             onClick={() => setOpen(true)}
-            className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-black/[0.04] focus-ring"
+            className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-2 focus-ring"
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />
@@ -55,7 +55,7 @@ export function AppLayout() {
       <div className="md:pl-64">
         <main className="mx-auto w-full max-w-content px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {!isSupabaseConfigured && (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+            <div className="mb-6 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
               Demo mode — connect Supabase to save and sync your scan history.
             </div>

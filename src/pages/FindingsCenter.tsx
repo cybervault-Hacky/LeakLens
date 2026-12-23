@@ -71,12 +71,12 @@ type Phase = 'loading' | 'demo' | 'error' | 'ready'
 
 function statusPill(status: 'open' | 'resolved') {
   return status === 'resolved' ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/20 dark:ring-emerald-400/20">
       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
       Resolved
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-600/20 dark:ring-amber-400/20">
       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
       Open
     </span>
@@ -86,7 +86,7 @@ function statusPill(status: 'open' | 'resolved') {
 function severityCell(severity: UnifiedSeverity) {
   if (severity === 'informational') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.04] px-2.5 py-0.5 text-xs font-medium text-ink-muted ring-1 ring-inset ring-black/5">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink-muted ring-1 ring-inset ring-black/5">
         <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
         Informational
       </span>
@@ -137,7 +137,7 @@ export function FindingsCenter() {
     if (res.error) {
       setLoadError(
         res.error === 'auth'
-          ? 'Not signed in — enable Anonymous sign-ins to load your findings.'
+          ? 'Sign in to load your findings.'
           : `Couldn’t load findings: ${res.detail ?? 'unknown error'}`,
       )
       setPhase('error')
@@ -196,7 +196,7 @@ export function FindingsCenter() {
       if (res.reason === 'demo') {
         toast('Demo mode — connect Supabase to manage findings.', 'info')
       } else if (res.reason === 'auth') {
-        toast("Couldn't update the finding — enable Anonymous sign-ins in your Supabase project.", 'info')
+        toast("Sign in to update findings.", 'info')
       } else {
         toast(`Couldn't update the finding: ${(res.detail ?? 'unknown error').slice(0, 160)}`, 'info')
       }
@@ -256,7 +256,7 @@ export function FindingsCenter() {
             setSelectedKey({ source: f.source, key: f.key })
             setNoteDraft('')
           }}
-          className="text-left font-medium text-ink hover:text-brand-700 focus-ring"
+          className="text-left font-medium text-ink hover:text-brand-700 dark:hover:text-brand-300 focus-ring"
         >
           {f.title}
         </button>
@@ -266,7 +266,7 @@ export function FindingsCenter() {
       key: 'source',
       header: 'Source',
       render: (f) => (
-        <Badge className={f.source === 'secret' ? 'bg-brand-50 text-brand-700' : 'bg-sky-50 text-sky-700'}>
+        <Badge className={f.source === 'secret' ? 'bg-brand-50 dark:bg-brand-500/10 text-brand-700 dark:text-brand-300' : 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300'}>
           {f.source === 'secret' ? 'Secret Scanner' : 'Website Security'}
         </Badge>
       ),
@@ -424,7 +424,7 @@ export function FindingsCenter() {
 
       {phase === 'error' && (
         <Card className="p-5 sm:p-6">
-          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{loadError}</p>
           </div>
@@ -445,14 +445,14 @@ export function FindingsCenter() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by finding title or affected resource…"
-                className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
+                className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
               />
             </div>
             <select
               value={source}
               onChange={(e) => setSource(e.target.value as SourceFilter)}
               aria-label="Filter by source"
-              className="rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring lg:w-48"
+              className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring lg:w-48"
             >
               {SOURCE_FILTERS.map((f) => (
                 <option key={f.value} value={f.value}>
@@ -464,7 +464,7 @@ export function FindingsCenter() {
               value={status}
               onChange={(e) => setStatus(e.target.value as StatusFilter)}
               aria-label="Filter by status"
-              className="rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring lg:w-44"
+              className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring lg:w-44"
             >
               {STATUS_FILTERS.map((f) => (
                 <option key={f.value} value={f.value}>
@@ -483,7 +483,7 @@ export function FindingsCenter() {
                 className={
                   severity === f.value
                     ? 'rounded-full bg-brand-600 px-3 py-1.5 text-xs font-medium text-white focus-ring'
-                    : 'rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink focus-ring'
+                    : 'rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink focus-ring'
                 }
               >
                 {f.label}
@@ -562,13 +562,13 @@ function FindingDetail({
           <button
             onClick={onClose}
             aria-label="Close finding details"
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-black/[0.04] focus-ring"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-2 focus-ring"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-black/[0.02] px-4 py-3 text-sm">
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-surface-2 px-4 py-3 text-sm">
           <div>
             <dt className="text-xs text-ink-subtle">Discovered</dt>
             <dd className="mt-0.5 text-ink">{formatDate(finding.discoveredAt)}</dd>
@@ -647,7 +647,7 @@ function FindingDetail({
               Remediation note
             </h3>
             {finding.notes && (
-              <p className="mt-1.5 rounded-lg bg-black/[0.02] px-3 py-2 text-ink">{finding.notes}</p>
+              <p className="mt-1.5 rounded-lg bg-surface-2 px-3 py-2 text-ink">{finding.notes}</p>
             )}
             <div className="mt-2 flex gap-2">
               <textarea
@@ -655,7 +655,7 @@ function FindingDetail({
                 onChange={(e) => setNoteDraft(e.target.value)}
                 placeholder="Add what you did to fix this…"
                 rows={2}
-                className="min-w-0 flex-1 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
+                className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
               />
               <Button
                 variant="secondary"

@@ -14,8 +14,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variantStyles: Record<Variant, string> = {
   primary: 'bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800',
   secondary:
-    'bg-white text-ink border border-line shadow-sm hover:bg-[#fafafa] hover:border-[#dcdde1]',
-  ghost: 'bg-transparent text-ink-muted hover:bg-black/[0.04] hover:text-ink',
+    'bg-surface text-ink border border-line shadow-sm hover:bg-surface-2 hover:border-line-strong',
+  ghost: 'bg-transparent text-ink-muted hover:bg-surface-2 hover:text-ink',
 }
 
 const sizeStyles: Record<Size, string> = {
