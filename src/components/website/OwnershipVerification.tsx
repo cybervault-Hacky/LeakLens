@@ -64,7 +64,7 @@ export function OwnershipVerification({
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600">
             <ShieldCheck className="h-[18px] w-[18px]" />
           </span>
           <div className="min-w-0">
@@ -84,7 +84,7 @@ export function OwnershipVerification({
           select <span className="font-medium text-ink">Verify ownership</span>.
         </p>
 
-        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-[#fbfbfc]">
+        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-2">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-wide text-ink-subtle">
@@ -125,7 +125,7 @@ export function OwnershipVerification({
         </p>
 
         {error && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
             <X className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{error}</p>
           </div>

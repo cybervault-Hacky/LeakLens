@@ -110,7 +110,7 @@ export function NotificationBell({ className }: { className?: string }) {
         onClick={() => setOpen((v) => !v)}
         aria-label={unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}
         aria-expanded={open}
-        className="relative rounded-lg p-2 text-ink-muted transition-colors hover:bg-black/[0.04] hover:text-ink focus-ring"
+        className="relative rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink focus-ring"
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         {unread > 0 && (
@@ -133,7 +133,7 @@ export function NotificationBell({ className }: { className?: string }) {
               <button
                 type="button"
                 onClick={() => void markAll()}
-                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-50 focus-ring"
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 dark:text-brand-300 transition-colors hover:bg-brand-50 dark:hover:bg-brand-500/10 focus-ring"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Mark all read
@@ -179,8 +179,8 @@ export function NotificationBell({ className }: { className?: string }) {
                     type="button"
                     onClick={() => void openItem(item)}
                     className={cn(
-                      'flex w-full items-start gap-3 border-b border-line px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-black/[0.02] focus-ring',
-                      !item.read && 'bg-brand-50/40',
+                      'flex w-full items-start gap-3 border-b border-line px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-surface-2 focus-ring',
+                      !item.read && 'bg-brand-50 dark:bg-brand-500/10',
                     )}
                   >
                     <span

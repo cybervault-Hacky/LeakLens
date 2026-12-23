@@ -48,7 +48,7 @@ type LoadState =
 
 const ACTION_MESSAGES: Record<string, string> = {
   demo: 'Scheduled Scans need Supabase to be configured (demo mode).',
-  auth: 'Not signed in — enable Anonymous sign-ins to manage schedules.',
+  auth: 'Sign in to manage schedules.',
   duplicate: 'An active schedule with this website, frequency, time and time zone already exists.',
   forbidden: 'That website can’t be scheduled — ownership verification failed.',
   validation: 'Please fix the highlighted fields.',
@@ -75,25 +75,25 @@ function formatInstant(iso: string | null): string {
 
 function resultBadge(status: ScanSchedule['lastStatus']) {
   if (status === 'success') {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Success</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/20 dark:ring-emerald-400/20">Success</span>
   }
   if (status === 'failed') {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">Failed</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-600/20 dark:ring-rose-400/20">Failed</span>
   }
   if (status === 'running') {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-600/20">Running</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 dark:bg-brand-500/10 px-2.5 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 ring-1 ring-inset ring-brand-600/20 dark:ring-brand-400/20">Running</span>
   }
   return <span className="text-xs text-ink-subtle">Never run</span>
 }
 
 function runStatusBadge(status: ScheduledRun['status']) {
   if (status === 'success') {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Success</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/20 dark:ring-emerald-400/20">Success</span>
   }
   if (status === 'failed') {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">Failed</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-600/20 dark:ring-rose-400/20">Failed</span>
   }
-  return <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-600/20">Running</span>
+  return <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 dark:bg-brand-500/10 px-2.5 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 ring-1 ring-inset ring-brand-600/20 dark:ring-brand-400/20">Running</span>
 }
 
 function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
@@ -305,7 +305,7 @@ export function ScheduledScans() {
           description="Automatically monitor verified websites."
         />
         <Card className="p-5 sm:p-6">
-          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{state.text}</p>
           </div>
@@ -342,14 +342,14 @@ export function ScheduledScans() {
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800"
+          className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{actionError}</p>
           <button
             onClick={() => setActionError(null)}
             aria-label="Dismiss error"
-            className="ml-auto rounded p-0.5 text-rose-500 transition-colors hover:text-rose-700 focus-ring"
+            className="ml-auto rounded p-0.5 text-rose-500 transition-colors hover:text-rose-700 dark:hover:text-rose-300 focus-ring"
           >
             <X className="h-4 w-4" />
           </button>
@@ -448,12 +448,12 @@ export function ScheduledScans() {
                       {run.durationMs != null ? ` · ${(run.durationMs / 1000).toFixed(1)}s` : ''}
                     </p>
                   </div>
-                  <Badge className={run.triggerType === 'manual' ? 'bg-brand-50 text-brand-700' : undefined}>
+                  <Badge className={run.triggerType === 'manual' ? 'bg-brand-50 dark:bg-brand-500/10 text-brand-700 dark:text-brand-300' : undefined}>
                     {run.triggerType === 'manual' ? 'Manual' : 'Scheduled'}
                   </Badge>
                   {runStatusBadge(run.status)}
                   {run.status === 'failed' && run.errorSummary && (
-                    <span className="max-w-[16rem] truncate text-xs text-rose-600" title={run.errorSummary}>
+                    <span className="max-w-[16rem] truncate text-xs text-rose-600 dark:text-rose-400" title={run.errorSummary}>
                       {run.errorSummary}
                     </span>
                   )}
@@ -461,7 +461,7 @@ export function ScheduledScans() {
                     <Link
                       to="/website"
                       state={{ openScanId: run.scanId }}
-                      className="text-xs font-medium text-brand-600 transition-colors hover:text-brand-700 focus-ring"
+                      className="text-xs font-medium text-brand-600 transition-colors hover:text-brand-700 dark:hover:text-brand-300 focus-ring"
                     >
                       View report
                     </Link>
@@ -569,8 +569,8 @@ function ScheduleCard({
           className={cn(
             'inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
             schedule.enabled
-              ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
-              : 'bg-black/[0.04] text-ink-muted ring-black/5',
+              ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-400/20'
+              : 'bg-surface-2 text-ink-muted ring-black/5',
           )}
         >
           {schedule.enabled ? 'Active' : 'Paused'}
@@ -600,7 +600,7 @@ function ScheduleCard({
       </dl>
 
       {schedule.lastStatus === 'failed' && schedule.lastError && (
-        <p className="mt-3 truncate rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700" title={schedule.lastError}>
+        <p className="mt-3 truncate rounded-lg bg-rose-50 dark:bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-300" title={schedule.lastError}>
           {schedule.lastError}
         </p>
       )}
@@ -634,7 +634,7 @@ function ScheduleCard({
           type="button"
           onClick={onDelete}
           aria-label="Delete schedule"
-          className="ml-auto inline-flex h-8 items-center justify-center rounded-lg px-2 text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-ring"
+          className="ml-auto inline-flex h-8 items-center justify-center rounded-lg px-2 text-rose-600 dark:text-rose-400 transition-colors hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 focus-ring"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -681,7 +681,7 @@ function ScheduleFormDialog({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-black/[0.04] focus-ring"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-2 focus-ring"
           >
             <X className="h-5 w-5" />
           </button>
@@ -699,10 +699,10 @@ function ScheduleFormDialog({
               value={form.scheduleName}
               maxLength={80}
               onChange={(e) => onChange({ scheduleName: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
+              className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
             />
             <p className="mt-1 text-xs text-ink-subtle">Optional — defaults to the domain name.</p>
-            {errors.scheduleName && <p className="mt-1 text-xs text-rose-600">{errors.scheduleName}</p>}
+            {errors.scheduleName && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.scheduleName}</p>}
           </div>
 
           <div>
@@ -714,7 +714,7 @@ function ScheduleFormDialog({
               value={form.domainId}
               onChange={(e) => onChange({ domainId: e.target.value })}
               disabled={domains.length === 0}
-              className="mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
+              className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
             >
               <option value="">{domains.length === 0 ? 'No verified websites yet' : 'Choose a website…'}</option>
               {domains.map((d) => (
@@ -724,7 +724,7 @@ function ScheduleFormDialog({
               ))}
             </select>
             {errors.domainId ? (
-              <p className="mt-1 text-xs text-rose-600">{errors.domainId}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.domainId}</p>
             ) : (
               <p className="mt-1 text-xs text-ink-subtle">
                 Only your verified domains — ownership is re-checked before every scan.
@@ -741,13 +741,13 @@ function ScheduleFormDialog({
                 id="schedule-frequency"
                 value={form.frequency}
                 onChange={(e) => onChange({ frequency: e.target.value as ScheduleFormValues['frequency'] })}
-                className="mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring"
+                className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring"
               >
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
                 <option value="monthly">Monthly</option>
               </select>
-              {errors.frequency && <p className="mt-1 text-xs text-rose-600">{errors.frequency}</p>}
+              {errors.frequency && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.frequency}</p>}
             </div>
             <div>
               <label htmlFor="schedule-time" className="block text-sm font-medium text-ink">
@@ -758,9 +758,9 @@ function ScheduleFormDialog({
                 type="time"
                 value={form.scheduledTime}
                 onChange={(e) => onChange({ scheduledTime: e.target.value })}
-                className="mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring"
+                className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring"
               />
-              {errors.scheduledTime && <p className="mt-1 text-xs text-rose-600">{errors.scheduledTime}</p>}
+              {errors.scheduledTime && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.scheduledTime}</p>}
             </div>
           </div>
 
@@ -772,7 +772,7 @@ function ScheduleFormDialog({
               id="schedule-tz"
               value={form.timezone}
               onChange={(e) => onChange({ timezone: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring"
+              className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring"
             >
               {(() => {
                 const options = TIMEZONE_OPTIONS.includes(form.timezone)
@@ -785,10 +785,10 @@ function ScheduleFormDialog({
                 ))
               })()}
             </select>
-            {errors.timezone && <p className="mt-1 text-xs text-rose-600">{errors.timezone}</p>}
+            {errors.timezone && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.timezone}</p>}
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-line bg-black/[0.02] px-3.5 py-3">
+          <div className="flex items-center justify-between rounded-lg border border-line bg-surface-2 px-3.5 py-3">
             <div>
               <p className="text-sm font-medium text-ink">Enabled</p>
               <p className="text-xs text-ink-muted">Paused schedules never execute.</p>
@@ -796,7 +796,7 @@ function ScheduleFormDialog({
             <Toggle checked={form.enabled} onChange={(checked) => onChange({ enabled: checked })} />
           </div>
 
-          <div className="rounded-lg bg-brand-50 px-3.5 py-2.5 text-xs text-brand-800">
+          <div className="rounded-lg bg-brand-50 dark:bg-brand-500/10 px-3.5 py-2.5 text-xs text-brand-800">
             {nextPreview ? (
               <>
                 Next run:{' '}
@@ -812,7 +812,7 @@ function ScheduleFormDialog({
           </div>
 
           {errors.form && (
-            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <p role="alert" className="rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
               {errors.form}
             </p>
           )}

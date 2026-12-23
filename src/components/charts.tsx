@@ -7,9 +7,9 @@
  */
 import type { UnifiedSeverity } from '../lib/findings'
 
-const BRAND_STROKE = '#2563eb'
-const GRID_LINE = '#eceef1'
-const AXIS_TEXT = '#9aa1ab'
+const BRAND_STROKE = 'var(--brand-stroke)'
+const GRID_LINE = 'var(--chart-grid)'
+const AXIS_TEXT = 'var(--chart-label)'
 
 function shortDate(iso: string): string {
   const d = new Date(iso)
@@ -79,7 +79,7 @@ export function ScoreLineChart({
               textAnchor="middle"
               fontSize={9.5}
               fontWeight={600}
-              fill="#374151"
+              fill="var(--chart-value)"
               fontFamily="inherit"
             >
               {p.score}
@@ -165,7 +165,7 @@ export function DayBarsChart({
                   textAnchor="middle"
                   fontSize={9}
                   fontWeight={600}
-                  fill="#374151"
+                  fill="var(--chart-value)"
                   fontFamily="inherit"
                 >
                   {p.count}
@@ -219,7 +219,7 @@ export function SeverityBars({ counts }: { counts: Record<UnifiedSeverity, numbe
         return (
           <div key={s} className="flex items-center gap-3">
             <span className="w-24 shrink-0 text-xs text-ink-muted">{SEV_BAR[s].label}</span>
-            <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-black/[0.05]">
+            <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-3">
               <div
                 className={`h-full rounded-full ${SEV_BAR[s].bar}`}
                 style={{ width: `${total === 0 ? 0 : Math.max(value === 0 ? 0 : 4, (value / max) * 100)}%` }}

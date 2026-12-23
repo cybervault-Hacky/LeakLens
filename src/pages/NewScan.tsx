@@ -86,7 +86,7 @@ export function NewScan() {
         }
       } else if (res.reason === 'auth') {
         toast(
-          "Couldn't save to history — enable Anonymous sign-ins in your Supabase project.",
+          "Sign in to save this to your history.",
           'info',
         )
       } else if (res.reason === 'save') {
@@ -233,7 +233,7 @@ export function NewScan() {
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
-                    className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm text-ink shadow-sm focus-ring"
+                    className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink shadow-sm focus-ring"
                   >
                     {LANGUAGES.map((l) => (
                       <option key={l}>{l}</option>
@@ -250,7 +250,7 @@ export function NewScan() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-line bg-[#fbfbfc]">
+              <div className="overflow-hidden rounded-xl border border-line bg-surface-2">
                 <textarea
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
@@ -282,11 +282,11 @@ export function NewScan() {
                 className={cn(
                   'flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors',
                   dragging
-                    ? 'border-brand-400 bg-brand-50/60'
-                    : 'border-line bg-[#fbfbfc] hover:border-brand-300 hover:bg-brand-50/40',
+                    ? 'border-brand-400 bg-brand-50/60 dark:bg-brand-500/10'
+                    : 'border-line bg-surface-2 hover:border-brand-300 hover:bg-brand-50/40 dark:hover:bg-brand-500/10',
                 )}
               >
-                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-500/10 text-brand-600">
                   <UploadCloud className="h-5 w-5" />
                 </div>
                 <p className="text-sm font-medium text-ink">
@@ -318,7 +318,7 @@ export function NewScan() {
                       setFile(null)
                       if (fileInput.current) fileInput.current.value = ''
                     }}
-                    className="rounded p-1 text-ink-subtle transition-colors hover:bg-black/[0.04] hover:text-ink focus-ring"
+                    className="rounded p-1 text-ink-subtle transition-colors hover:bg-surface-2 hover:text-ink focus-ring"
                     aria-label="Remove file"
                   >
                     <X className="h-4 w-4" />
@@ -334,7 +334,7 @@ export function NewScan() {
           )}
 
           {scanError && (
-            <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+            <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{scanError}</p>
             </div>
@@ -375,15 +375,15 @@ export function NewScan() {
           {/* Summary */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <SummaryTile label="Total findings" value={findings.length} accent />
-            <SummaryTile label="Critical" value={summary!.critical} tone="text-rose-700" />
-            <SummaryTile label="High" value={summary!.high} tone="text-orange-700" />
-            <SummaryTile label="Medium" value={summary!.medium} tone="text-amber-700" />
-            <SummaryTile label="Low" value={summary!.low} tone="text-sky-700" />
+            <SummaryTile label="Critical" value={summary!.critical} tone="text-rose-700 dark:text-rose-300" />
+            <SummaryTile label="High" value={summary!.high} tone="text-orange-700 dark:text-orange-300" />
+            <SummaryTile label="Medium" value={summary!.medium} tone="text-amber-700 dark:text-amber-300" />
+            <SummaryTile label="Low" value={summary!.low} tone="text-sky-700 dark:text-sky-300" />
           </div>
 
           {findings.length === 0 ? (
             <div className="flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-14 text-center shadow-card">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                 <SearchCheck className="h-6 w-6" />
               </div>
               <p className="text-sm font-semibold text-ink">No potential secrets detected</p>
@@ -414,7 +414,7 @@ export function NewScan() {
                         onClick={() => setSelectedId(active ? null : f.id)}
                         className={cn(
                           'flex w-full flex-col gap-2 px-5 py-3.5 text-left transition-colors focus-ring sm:flex-row sm:items-center sm:gap-4',
-                          active ? 'bg-brand-50/50' : 'hover:bg-black/[0.02]',
+                          active ? 'bg-brand-50/50 dark:bg-brand-500/10' : 'hover:bg-surface-2',
                         )}
                       >
                         <div className="flex w-full items-center gap-3 sm:w-auto sm:min-w-[320px]">
@@ -425,7 +425,7 @@ export function NewScan() {
                         </div>
                         <div className="flex flex-1 items-center gap-3 text-xs text-ink-muted">
                           <span className="truncate font-mono">{f.fileName ?? '—'}</span>
-                          <span className="shrink-0 rounded bg-black/[0.04] px-1.5 py-0.5 font-mono">
+                          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono">
                             L{f.lineNumber}
                           </span>
                           <span className="truncate font-mono text-[12.5px] text-ink">
@@ -436,7 +436,7 @@ export function NewScan() {
                       </button>
 
                       {active && selected && (
-                        <div className="border-t border-line bg-[#fbfbfc] px-5 py-4">
+                        <div className="border-t border-line bg-surface-2 px-5 py-4">
                           <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                             <div className="flex-1">
                               <p className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">
@@ -524,7 +524,7 @@ function ModeTab({
       onClick={onClick}
       className={cn(
         'inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-ring',
-        active ? 'bg-white text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink',
+        active ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink',
       )}
     >
       {icon}

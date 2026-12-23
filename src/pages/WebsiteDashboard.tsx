@@ -47,7 +47,7 @@ export function WebsiteDashboard({ onOpenScan }: { onOpenScan: (scan: DashboardS
         phase: 'error',
         text:
           res.error === 'auth'
-            ? 'Not signed in — enable Anonymous sign-ins to load your dashboard.'
+            ? 'Sign in to load your dashboard.'
             : `Couldn’t load the dashboard: ${res.detail ?? 'unknown error'}`,
       })
       return
@@ -81,7 +81,7 @@ export function WebsiteDashboard({ onOpenScan }: { onOpenScan: (scan: DashboardS
   if (state.phase === 'error') {
     return (
       <Card className="p-5 sm:p-6">
-        <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+        <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{state.text}</p>
         </div>
@@ -178,8 +178,8 @@ export function WebsiteDashboard({ onOpenScan }: { onOpenScan: (scan: DashboardS
                     className={
                       'text-2xl font-semibold tabular-nums ' +
                       (data.comparison.latest.score >= data.comparison.previous.score
-                        ? 'text-emerald-600'
-                        : 'text-rose-600')
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400')
                     }
                   >
                     {data.comparison.latest.score}
@@ -190,8 +190,8 @@ export function WebsiteDashboard({ onOpenScan }: { onOpenScan: (scan: DashboardS
                   className={
                     'pb-3 text-sm font-medium ' +
                     (data.comparison.latest.score >= data.comparison.previous.score
-                      ? 'text-emerald-600'
-                      : 'text-rose-600')
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400')
                   }
                 >
                   {data.comparison.latest.score - data.comparison.previous.score >= 0 ? '+' : ''}
@@ -239,7 +239,7 @@ export function WebsiteDashboard({ onOpenScan }: { onOpenScan: (scan: DashboardS
                 {issue.severity && <SeverityBadge severity={issue.severity as 'critical' | 'high' | 'medium' | 'low'} />}
                 <span className="text-sm font-medium text-ink">{issue.title}</span>
                 {issue.stillOpen && (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                  <span className="rounded-full bg-rose-50 dark:bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-600/20 dark:ring-rose-400/20">
                     Still open
                   </span>
                 )}

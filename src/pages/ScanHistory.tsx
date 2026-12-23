@@ -59,7 +59,7 @@ export function ScanHistory() {
         phase: 'error',
         text:
           res.error === 'auth'
-            ? 'Not signed in — enable Anonymous sign-ins to load this report.'
+            ? 'Sign in to load this report.'
             : `Couldn’t load findings: ${res.detail ?? 'unknown error'}`,
       })
       return
@@ -173,13 +173,13 @@ export function ScanHistory() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search scans by name…"
-            className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
+            className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink shadow-sm placeholder:text-ink-subtle focus-ring"
           />
         </div>
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as ScanStatus | 'all')}
-          className="rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring sm:w-48"
+          className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring sm:w-48"
         >
           {STATUS_FILTERS.map((f) => (
             <option key={f.value} value={f.value}>
@@ -252,7 +252,7 @@ export function ScanHistory() {
                   setDetail(null)
                 }}
                 aria-label="Close scan report"
-                className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-black/[0.04] focus-ring"
+                className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-2 focus-ring"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -272,7 +272,7 @@ export function ScanHistory() {
                 />
               ) : detail.phase === 'error' ? (
                 <Card className="p-5">
-                  <p className="text-sm text-rose-700">{detail.text}</p>
+                  <p className="text-sm text-rose-700 dark:text-rose-300">{detail.text}</p>
                   <div className="mt-3">
                     <Button variant="secondary" size="sm" onClick={() => void openDetail(detailScan)}>
                       Try again

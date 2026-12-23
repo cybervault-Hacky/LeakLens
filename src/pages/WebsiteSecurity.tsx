@@ -90,7 +90,7 @@ export function WebsiteSecurity() {
     setIsDemoHistory(res.isDemo)
     setHistoryError(
       res.error === 'auth'
-        ? { text: 'Not signed in — enable Anonymous sign-ins to load your website scans.' }
+        ? { text: 'Sign in to load your website scans.' }
         : res.error === 'load'
           ? { text: `Couldn’t load website scans: ${res.detail ?? 'unknown error'}` }
           : null,
@@ -118,7 +118,7 @@ export function WebsiteSecurity() {
       setIsDemoHistory(res.isDemo)
       setHistoryError(
         res.error === 'auth'
-          ? { text: 'Not signed in — enable Anonymous sign-ins to load your website scans.' }
+          ? { text: 'Sign in to load your website scans.' }
           : res.error === 'load'
             ? { text: `Couldn’t load website scans: ${res.detail ?? 'unknown error'}` }
             : null,
@@ -163,7 +163,7 @@ export function WebsiteSecurity() {
           void emitNotification({ eventType: 'website_scan_completed', scanId: r.scanId })
         }
       } else if (r.reason === 'auth') {
-        toast("Couldn't save to history — enable Anonymous sign-ins in your Supabase project.", 'info')
+        toast("Sign in to save this to your history.", 'info')
       } else if (r.reason === 'save') {
         const detail = (r.detail ?? 'unknown error').slice(0, 160)
         toast(`Website scan completed, but saving it to history failed: ${detail}`, 'info')
@@ -306,21 +306,21 @@ export function WebsiteSecurity() {
       key: 'passed',
       header: 'Passed',
       align: 'right',
-      cellClassName: 'tabular-nums text-emerald-600',
+      cellClassName: 'tabular-nums text-emerald-600 dark:text-emerald-400',
       render: (s) => s.passed,
     },
     {
       key: 'warnings',
       header: 'Warnings',
       align: 'right',
-      cellClassName: 'tabular-nums text-amber-600',
+      cellClassName: 'tabular-nums text-amber-600 dark:text-amber-400',
       render: (s) => s.warnings,
     },
     {
       key: 'failed',
       header: 'Failed',
       align: 'right',
-      cellClassName: 'tabular-nums text-rose-600',
+      cellClassName: 'tabular-nums text-rose-600 dark:text-rose-400',
       render: (s) => s.failed,
     },
     {
@@ -418,7 +418,7 @@ export function WebsiteSecurity() {
                 web-app probes — with ownership revalidated before every scan.
               </p>
               {(urlError || scanError) && (
-                <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+                <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>{urlError ?? scanError}</p>
                 </div>
@@ -460,7 +460,7 @@ export function WebsiteSecurity() {
                 </Button>
               </div>
               {fallbackNote && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+                <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-300">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
                     Server-side scan unavailable ({fallbackNote}) — showing browser-limited
@@ -483,7 +483,7 @@ export function WebsiteSecurity() {
 
           {!historyLoading && historyError && (
             <Card className="p-5 sm:p-6">
-              <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+              <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>{historyError.text}</p>
               </div>
@@ -558,7 +558,7 @@ function TabButton({
       onClick={onClick}
       className={cn(
         'inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-ring sm:flex-none',
-        active ? 'bg-white text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink',
+        active ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink',
       )}
     >
       {icon}

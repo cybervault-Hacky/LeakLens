@@ -356,7 +356,7 @@ describe('Security Reports', () => {
   it('shows an authorization error instead of failing silently', async () => {
     fakeConfig().authEnabled = false
     renderAt('/reports')
-    expect(await screen.findByText(/Not signed in/)).toBeTruthy()
+    expect(await screen.findByText(/Sign in to/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy()
   })
 

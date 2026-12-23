@@ -93,7 +93,7 @@ export function SecurityReports() {
       const detail = wRes.error ? wRes.detail : hRes.detail
       setLoadError(
         (wRes.error ?? hRes.error) === 'auth'
-          ? 'Not signed in — enable Anonymous sign-ins to load your reports.'
+          ? 'Sign in to load your reports.'
           : `Couldn’t load report data: ${detail ?? 'unknown error'}`,
       )
       setPhase('error')
@@ -353,7 +353,7 @@ export function SecurityReports() {
       <div className="space-y-6">
         <PageHeader title="Security Reports" description="Generate professional PDF reports from your saved scans." />
         <Card className="p-5 sm:p-6">
-          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{loadError}</p>
           </div>
@@ -385,11 +385,11 @@ export function SecurityReports() {
               aria-pressed={reportType === opt.type}
               className={
                 reportType === opt.type
-                  ? 'rounded-xl border-2 border-brand-600 bg-brand-50/40 p-4 text-left focus-ring'
-                  : 'rounded-xl border border-line bg-white p-4 text-left transition-colors hover:border-brand-200 focus-ring'
+                  ? 'rounded-xl border-2 border-brand-600 bg-brand-50/40 dark:bg-brand-500/10 p-4 text-left focus-ring'
+                  : 'rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:border-brand-200 dark:hover:border-brand-500/20 focus-ring'
               }
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600">
                 <opt.icon className="h-4 w-4" />
               </span>
               <span className="mt-2.5 block text-sm font-semibold text-ink">{opt.label}</span>
@@ -410,7 +410,7 @@ export function SecurityReports() {
                 <select
                   value={secretScanId}
                   onChange={(e) => setSecretScanId(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring"
                   disabled={secretScans.length === 0 || secretLoading}
                 >
                   {secretScans.length === 0 && <option value="">No saved scans yet</option>}
@@ -429,7 +429,7 @@ export function SecurityReports() {
                 <select
                   value={websiteScanId}
                   onChange={(e) => setWebsiteScanId(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus-ring"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-ring"
                   disabled={websiteScans.length === 0}
                 >
                   {websiteScans.length === 0 && <option value="">No saved scans yet</option>}

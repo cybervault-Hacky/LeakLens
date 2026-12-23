@@ -1,5 +1,18 @@
 import { useState, type ReactNode } from 'react'
-import { Building2, Check, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Building2,
+  Check,
+  KeyRound,
+  LogOut,
+  Monitor,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Trash2,
+  User,
+} from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Button } from '../components/ui/Button'
 import { TextField } from '../components/ui/TextField'
@@ -12,6 +25,12 @@ import {
   saveSeasonalPreference,
 } from '../lib/seasonal/store'
 import type { SeasonalPreference } from '../lib/seasonal/types'
+import { useAuth, displayName } from '../lib/AuthContext'
+import { useTheme, THEME_PREFERENCES, type ThemePreference } from '../lib/ThemeContext'
+import { supabase } from '../lib/supabase'
+import { updatePassword } from '../lib/auth'
+import { validateDisplayName, validatePassword, validatePasswordConfirmation } from '../lib/authValidation'
+import { cn } from '../lib/utils'
 
 const SETTINGS_KEY = 'leaklens.settings.v1'
 
@@ -23,9 +42,9 @@ interface SavedSettings {
   summaries: boolean
 }
 
-const DEFAULTS: SavedSettings = {
-  name: 'Jordan Doe',
-  email: 'jordan@leaklens.dev',
+const DEMO_DEFAULTS: SavedSettings = {
+  name: '',
+  email: '',
   workspace: 'Personal Workspace',
   localOnly: true,
   summaries: false,
@@ -34,28 +53,37 @@ const DEFAULTS: SavedSettings = {
 function loadSettings(): SavedSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY)
-    if (!raw) return DEFAULTS
+    if (!raw) return DEMO_DEFAULTS
     const parsed = JSON.parse(raw) as Partial<SavedSettings>
     return {
-      name: typeof parsed.name === 'string' ? parsed.name : DEFAULTS.name,
-      email: typeof parsed.email === 'string' ? parsed.email : DEFAULTS.email,
-      workspace: typeof parsed.workspace === 'string' ? parsed.workspace : DEFAULTS.workspace,
-      localOnly: typeof parsed.localOnly === 'boolean' ? parsed.localOnly : DEFAULTS.localOnly,
-      summaries: typeof parsed.summaries === 'boolean' ? parsed.summaries : DEFAULTS.summaries,
+      name: typeof parsed.name === 'string' ? parsed.name : DEMO_DEFAULTS.name,
+      email: typeof parsed.email === 'string' ? parsed.email : DEMO_DEFAULTS.email,
+      workspace: typeof parsed.workspace === 'string' ? parsed.workspace : DEMO_DEFAULTS.workspace,
+      localOnly: typeof parsed.localOnly === 'boolean' ? parsed.localOnly : DEMO_DEFAULTS.localOnly,
+      summaries: typeof parsed.summaries === 'boolean' ? parsed.summaries : DEMO_DEFAULTS.summaries,
     }
   } catch {
-    return DEFAULTS
+    return DEMO_DEFAULTS
   }
 }
 
+const THEME_ICONS: Record<ThemePreference, typeof Sun> = {
+  light: Sun,
+  dark: Moon,
+  system: Monitor,
+}
+
 /**
- * Settings — every control writes to localStorage for real: saves only
- * toast success after the write is confirmed, toggles persist
- * immediately, and "Clear local cache" actually clears (then restores
- * defaults). These are device-local preferences, not a synced account.
+ * Settings — device-local preferences (workspace, seasonal) still write to
+ * localStorage; the profile and account sections are now backed by real
+ * Supabase Auth (display name in user metadata, sign-out, password change).
+ * In demo mode (no Supabase config) the profile stays local-only.
  */
 export function Settings() {
   const toast = useToast()
+  const navigate = useNavigate()
+  const { user, isDemo, signOut } = useAuth()
+  const { preference: themePreference, setPreference: setThemePreference } = useTheme()
   const [saved] = useState<SavedSettings>(loadSettings)
   const [name, setName] = useState(saved.name)
   const [email, setEmail] = useState(saved.email)
@@ -63,6 +91,18 @@ export function Settings() {
   const [localOnly, setLocalOnly] = useState(saved.localOnly)
   const [summaries, setSummaries] = useState(saved.summaries)
   const [seasonal, setSeasonal] = useState<SeasonalPreference>(loadSeasonalPreference)
+
+  // Authenticated profile state
+  const [authName, setAuthName] = useState(() => (user ? displayName(user) : ''))
+  const [authNameError, setAuthNameError] = useState<string | null>(null)
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string | null>>({})
+  const [accountBusy, setAccountBusy] = useState(false)
+
+  const provider = (user?.app_metadata as Record<string, unknown> | undefined)?.provider as
+    | string
+    | undefined
 
   function updateSeasonal(patch: Partial<SeasonalPreference>) {
     const next = saveSeasonalPreference({ ...seasonal, ...patch })
@@ -80,7 +120,7 @@ export function Settings() {
     }
   }
 
-  function saveProfile() {
+  function saveLocalProfile() {
     if (persist({ name, email, workspace, localOnly, summaries })) {
       toast('Profile saved', 'success')
     }
@@ -108,41 +148,208 @@ export function Settings() {
     } catch (e) {
       console.error('[LeakLens] settings clear failed —', e instanceof Error ? e.message : e)
     }
-    // Restore defaults so the visible state matches what was cleared.
-    setName(DEFAULTS.name)
-    setEmail(DEFAULTS.email)
-    setWorkspace(DEFAULTS.workspace)
-    setLocalOnly(DEFAULTS.localOnly)
-    setSummaries(DEFAULTS.summaries)
+    setName(DEMO_DEFAULTS.name)
+    setEmail(DEMO_DEFAULTS.email)
+    setWorkspace(DEMO_DEFAULTS.workspace)
+    setLocalOnly(DEMO_DEFAULTS.localOnly)
+    setSummaries(DEMO_DEFAULTS.summaries)
     toast('Local cache cleared', 'success')
   }
+
+  async function saveAuthName() {
+    const issue = validateDisplayName(authName)
+    setAuthNameError(issue)
+    if (issue || !supabase) return
+    setAccountBusy(true)
+    const { error } = await supabase.auth.updateUser({
+      data: { display_name: authName.trim(), full_name: authName.trim() },
+    })
+    setAccountBusy(false)
+    if (error) toast(`Couldn’t save display name: ${error.message}`, 'info')
+    else toast('Display name saved', 'success')
+  }
+
+  async function changePassword() {
+    const nextErrors = {
+      password: validatePassword(password),
+      confirmation: validatePasswordConfirmation(password, confirmation),
+    }
+    setPasswordErrors(nextErrors)
+    if (Object.values(nextErrors).some(Boolean)) return
+    setAccountBusy(true)
+    const result = await updatePassword(password)
+    setAccountBusy(false)
+    if (!result.ok) {
+      toast(result.error, 'info')
+      return
+    }
+    setPassword('')
+    setConfirmation('')
+    toast('Password updated', 'success')
+  }
+
+  async function onSignOut() {
+    await signOut()
+    navigate('/login', { replace: true })
+  }
+
+  const emailVerified = Boolean(user?.email_confirmed_at)
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Manage your profile, workspace, and data preferences."
+        description="Manage your appearance, account, workspace, and data preferences."
       />
 
       <Section
-        icon={<User className="h-4 w-4" />}
-        title="Profile"
-        description="This information is used to personalise your workspace."
+        icon={<Monitor className="h-4 w-4" />}
+        title="Appearance"
+        description="Choose how LeakLens looks. System follows your device setting automatically."
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Display name" value={name} onChange={(e) => setName(e.target.value)} />
-          <TextField
-            label="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            hint="We’ll use this for scan summaries if you enable them."
-          />
+        <div
+          className="flex gap-1 rounded-lg border border-line bg-surface-2 p-1"
+          role="group"
+          aria-label="Theme preference"
+        >
+          {THEME_PREFERENCES.map(({ value, label }) => {
+            const Icon = THEME_ICONS[value]
+            const active = themePreference === value
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setThemePreference(value)}
+                className={cn(
+                  'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-ring',
+                  active
+                    ? 'bg-surface text-ink shadow-sm ring-1 ring-line'
+                    : 'text-ink-muted hover:text-ink',
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            )
+          })}
         </div>
-        <div className="pt-1">
-          <Button onClick={saveProfile}>Save changes</Button>
-        </div>
+        <p className="text-xs text-ink-subtle">
+          Your choice is saved on this device and restored on every visit. “System” switches
+          automatically when your operating system changes between light and dark.
+        </p>
       </Section>
+
+      {!isDemo && user ? (
+        <>
+          <Section
+            icon={<User className="h-4 w-4" />}
+            title="Profile"
+            description="Signed in with Supabase Auth. Your email is managed by your identity provider."
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                label="Display name"
+                value={authName}
+                onChange={(e) => setAuthName(e.target.value)}
+                error={authNameError ?? undefined}
+              />
+              <div>
+                <label className="block text-sm font-medium text-ink">Email</label>
+                <div className="mt-1.5 flex h-[38px] items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink-muted">
+                  <span className="min-w-0 flex-1 truncate">{user.email}</span>
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset',
+                      emailVerified
+                        ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20'
+                        : 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20',
+                    )}
+                  >
+                    {emailVerified ? 'Verified' : 'Unverified'}
+                  </span>
+                </div>
+                {!emailVerified && (
+                  <p className="mt-1.5 text-xs text-ink-muted">
+                    Check your inbox for the confirmation link to verify this address.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button onClick={saveAuthName} disabled={accountBusy}>
+                Save display name
+              </Button>
+              <span className="text-xs text-ink-subtle">
+                Signed in via {provider === 'google' ? 'Google' : 'email and password'}
+              </span>
+            </div>
+          </Section>
+
+          <Section
+            icon={<KeyRound className="h-4 w-4" />}
+            title="Account &amp; security"
+            description="Change your password or sign out of this device. Your data stays attached to your account."
+          >
+            {provider === 'google' ? (
+              <p className="text-sm text-ink-muted">
+                You sign in with Google, so your password is managed by Google. Use Google
+                account settings to change it.
+              </p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  label="New password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  error={passwordErrors.password ?? undefined}
+                  hint="At least 8 characters, with a letter and a number."
+                />
+                <TextField
+                  label="Confirm new password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                  error={passwordErrors.confirmation ?? undefined}
+                />
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {provider !== 'google' && (
+                <Button variant="secondary" onClick={changePassword} disabled={accountBusy}>
+                  Update password
+                </Button>
+              )}
+              <Button variant="secondary" leftIcon={<LogOut className="h-4 w-4" />} onClick={onSignOut}>
+                Sign out
+              </Button>
+            </div>
+          </Section>
+        </>
+      ) : (
+        <Section
+          icon={<User className="h-4 w-4" />}
+          title="Profile"
+          description="Demo mode — this information is stored only on this device."
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Display name" value={name} onChange={(e) => setName(e.target.value)} />
+            <TextField
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              hint="We’ll use this for scan summaries if you enable them."
+            />
+          </div>
+          <div className="pt-1">
+            <Button onClick={saveLocalProfile}>Save changes</Button>
+          </div>
+        </Section>
+      )}
 
       <Section
         icon={<Building2 className="h-4 w-4" />}
@@ -182,7 +389,7 @@ export function Settings() {
           title="Decorations"
           description="Automatic follows your country and the event calendar; On always allows them; Off removes them completely."
           control={
-            <div className="flex gap-1 rounded-lg border border-line bg-white p-1" role="group" aria-label="Seasonal decorations mode">
+            <div className="flex gap-1 rounded-lg border border-line bg-surface-2 p-1" role="group" aria-label="Seasonal decorations mode">
               {(['automatic', 'on', 'off'] as const).map((mode) => (
                 <button
                   key={mode}
@@ -210,7 +417,7 @@ export function Settings() {
               value={seasonal.country ?? ''}
               onChange={(e) => updateSeasonal({ country: e.target.value || null })}
               disabled={seasonal.mode === 'off'}
-              className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
+              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
             >
               <option value="">Auto-detect</option>
               {SUPPORTED_COUNTRIES.map((c) => (
@@ -230,7 +437,7 @@ export function Settings() {
               value={seasonal.previewEventId ?? ''}
               onChange={(e) => updateSeasonal({ previewEventId: e.target.value || null })}
               disabled={seasonal.mode === 'off'}
-              className="max-w-[15rem] rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
+              className="max-w-[15rem] rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink shadow-sm focus-ring disabled:opacity-50"
             >
               <option value="">Live schedule</option>
               {EVENT_CALENDAR.map((e) => (
@@ -253,7 +460,7 @@ export function Settings() {
         title="Data and Privacy"
         description="How LeakLens handles your information."
       >
-        <div className="rounded-lg border border-line bg-[#fbfbfc] p-4 text-sm text-ink-muted">
+        <div className="rounded-lg border border-line bg-surface-2 p-4 text-sm text-ink-muted">
           <p className="font-medium text-ink">What we store</p>
           <p className="mt-1.5">
             LeakLens only keeps safe metadata — scan name, date, file count, finding count, severity,
@@ -265,7 +472,7 @@ export function Settings() {
           title="Local processing"
           description="Your code is analysed on this device and never leaves the browser."
           control={
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
               <Check className="h-3.5 w-3.5" /> Enabled
             </span>
           }
@@ -298,7 +505,7 @@ function Section({
   return (
     <section className="rounded-xl border border-line bg-surface p-5 shadow-card sm:p-6">
       <div className="mb-5 flex items-start gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
           {icon}
         </div>
         <div>
@@ -321,7 +528,7 @@ function SettingRow({
   control: ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-white px-4 py-3">
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3">
       <div>
         <p className="text-sm font-medium text-ink">{title}</p>
         <p className="mt-0.5 text-xs text-ink-muted">{description}</p>

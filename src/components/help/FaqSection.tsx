@@ -74,7 +74,7 @@ export function FaqSection() {
                 aria-expanded={open}
                 aria-controls={`faq-panel-${i}`}
                 onClick={() => setOpenIndex(open ? null : i)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-black/[0.02] focus-ring sm:px-6"
+                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-2 focus-ring sm:px-6"
               >
                 <span className="text-sm font-medium text-ink">{faq.question}</span>
                 <ChevronDown

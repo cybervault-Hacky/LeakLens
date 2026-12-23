@@ -157,7 +157,7 @@ describe('complete flow: scan → detection → auth → save → history', () =
     expect(screen.queryByText('Sample data')).toBeNull()
   })
 
-  it('detection still works when anonymous sign-in is unavailable, with a clear error toast and empty history', async () => {
+  it('detection still works when there is no session, with a clear sign-in toast and empty history', async () => {
     db.authEnabled = false
     renderAt('/scan/new')
     pasteAndScan(AWS_DOCS_EXAMPLE)
@@ -167,7 +167,7 @@ describe('complete flow: scan → detection → auth → save → history', () =
     expect(screen.getByText('AWS Secret Access Key')).toBeTruthy()
 
     // Clear, actionable error toast — no silent failure.
-    expect(await screen.findByText(/enable Anonymous sign-ins/)).toBeTruthy()
+    expect(await screen.findByText(/Sign in to save this to your history/)).toBeTruthy()
     expect(db.scanRows).toHaveLength(0)
 
     // History is honestly empty (no sample data when configured).

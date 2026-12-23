@@ -168,20 +168,20 @@ export function TutorialCard() {
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600">
               <Sparkles className="h-[18px] w-[18px]" />
             </span>
             <h2 className="truncate text-sm font-semibold text-ink sm:text-[15px]">
               Getting started tutorial
             </h2>
           </div>
-          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
             <Check className="h-3 w-3" strokeWidth={3} />
             Completed
           </span>
         </div>
         <div className="flex flex-col items-center px-6 py-10 text-center sm:py-12">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <Check className="h-6 w-6" strokeWidth={2.5} />
           </span>
           <h3 className="mt-4 text-base font-semibold text-ink">You’re all set!</h3>
@@ -207,7 +207,7 @@ export function TutorialCard() {
     return (
       <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/[0.04] text-ink-muted">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-muted">
             <CircleHelp className="h-5 w-5" />
           </span>
           <div className="min-w-0">
@@ -232,14 +232,14 @@ export function TutorialCard() {
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600">
             <Sparkles className="h-[18px] w-[18px]" />
           </span>
           <h2 className="truncate text-sm font-semibold text-ink sm:text-[15px]">
             Getting started tutorial
           </h2>
         </div>
-        <span className="shrink-0 rounded-full bg-black/[0.04] px-2.5 py-1 text-xs font-medium tabular-nums text-ink-muted">
+        <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium tabular-nums text-ink-muted">
           Step {step} of {TOTAL_STEPS}
         </span>
       </div>
@@ -263,7 +263,7 @@ export function TutorialCard() {
                   ? 'bg-brand-600'
                   : i === step - 1
                     ? 'bg-brand-500'
-                    : 'bg-black/[0.07]',
+                    : 'bg-surface-3',
               )}
             />
           ))}
@@ -273,7 +273,7 @@ export function TutorialCard() {
       {/* Step body */}
       <div className="px-5 py-5 sm:px-6 sm:py-6" aria-live="polite">
         <div className="flex gap-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-500/10 text-brand-600">
             {current.icon}
           </span>
           <div className="min-w-0">

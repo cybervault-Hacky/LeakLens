@@ -84,7 +84,7 @@ export function Overview() {
         phase: 'error',
         text:
           res.error === 'auth'
-            ? 'Not signed in — enable Anonymous sign-ins to load your security overview.'
+            ? 'Sign in to load your security overview.'
             : `Couldn’t load the overview: ${res.detail ?? 'unknown error'}`,
       })
       return
@@ -114,9 +114,9 @@ export function Overview() {
           <Link
             key={action.to}
             to={action.to}
-            className="group rounded-xl border border-line bg-surface p-4 shadow-card transition-colors hover:border-brand-200 focus-ring"
+            className="group rounded-xl border border-line bg-surface p-4 shadow-card transition-colors hover:border-brand-200 dark:hover:border-brand-500/20 focus-ring"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600">
               <action.icon className="h-[18px] w-[18px]" strokeWidth={2} />
             </span>
             <p className="mt-3 text-sm font-semibold text-ink">{action.label}</p>
@@ -145,7 +145,7 @@ export function Overview() {
 
       {state.phase === 'error' && (
         <Card className="p-5 sm:p-6">
-          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{state.text}</p>
           </div>
@@ -275,7 +275,7 @@ function OverviewBody({ data }: { data: SecurityOverview }) {
                       : ''
                   }`}
             </p>
-            <details className="mt-3 rounded-lg bg-black/[0.02] px-3 py-2 focus-ring">
+            <details className="mt-3 rounded-lg bg-surface-2 px-3 py-2 focus-ring">
               <summary className="cursor-pointer text-xs font-medium text-ink-muted">
                 How the score is calculated
               </summary>
@@ -354,7 +354,7 @@ function OverviewBody({ data }: { data: SecurityOverview }) {
           <h2 className="text-sm font-semibold text-ink">Recent activity</h2>
           <button
             onClick={() => navigate('/findings')}
-            className="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-600 transition-colors hover:text-brand-700 focus-ring"
+            className="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-600 transition-colors hover:text-brand-700 dark:hover:text-brand-300 focus-ring"
           >
             Findings Center <ArrowRight className="h-3.5 w-3.5" />
           </button>
@@ -415,7 +415,7 @@ function OverviewBody({ data }: { data: SecurityOverview }) {
 
 function ComponentRow({ label, value, hint }: { label: string; value: number | null; hint: string }) {
   return (
-    <div className="rounded-lg border border-line bg-white px-3.5 py-2.5">
+    <div className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink-muted">{label}</span>
         <span className="text-lg font-semibold tabular-nums text-ink">
@@ -449,7 +449,7 @@ function ActivityCard({
             <li key={item.id}>
               <button
                 onClick={item.onClick}
-                className="w-full rounded px-1 py-2 text-left transition-colors hover:bg-black/[0.02] focus-ring"
+                className="w-full rounded px-1 py-2 text-left transition-colors hover:bg-surface-2 focus-ring"
               >
                 <span className="block truncate text-sm font-medium text-ink">{item.primary}</span>
                 <span className="mt-0.5 block truncate text-xs text-ink-subtle">
