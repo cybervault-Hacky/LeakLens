@@ -5,6 +5,11 @@ import { Overview } from './pages/Overview'
 import { NewScan } from './pages/NewScan'
 import { ScanHistory } from './pages/ScanHistory'
 import { Settings } from './pages/Settings'
+import { Help } from './pages/Help'
+import { WebsiteSecurity } from './pages/WebsiteSecurity'
+import { FindingsCenter } from './pages/FindingsCenter'
+import { SecurityReports } from './pages/SecurityReports'
+import { ScheduledScans } from './pages/ScheduledScans'
 
 export default function App() {
   return (
@@ -15,6 +20,11 @@ export default function App() {
           <Route path="scan/new" element={<NewScan />} />
           <Route path="history" element={<ScanHistory />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="help" element={<Help />} />
+          <Route path="website" element={<WebsiteSecurity />} />
+          <Route path="scheduled-scans" element={<ScheduledScans />} />
+          <Route path="findings" element={<FindingsCenter />} />
+          <Route path="reports" element={<SecurityReports />} />
           <Route path="*" element={<Overview />} />
         </Route>
       </Routes>

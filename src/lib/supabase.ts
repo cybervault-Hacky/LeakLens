@@ -43,9 +43,20 @@ export function ensureUserId(): Promise<string | null> {
         if (session) return session.user.id
 
         const { data, error } = await supabase.auth.signInAnonymously()
-        if (error || !data.session) return null
+        if (error || !data.session) {
+          // Surface the actual auth error (message only — no credentials).
+          console.error(
+            '[LeakLens] anonymous sign-in failed —',
+            error?.message ?? 'no session returned',
+          )
+          return null
+        }
         return data.session.user.id
-      } catch {
+      } catch (e) {
+        console.error(
+          '[LeakLens] anonymous sign-in failed —',
+          e instanceof Error ? e.message : String(e),
+        )
         return null
       }
     })()

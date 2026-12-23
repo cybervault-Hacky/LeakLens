@@ -1,0 +1,147 @@
+/*
+ * Seasonal Experience — decorative styles only.
+ *
+ * UI PRESERVATION CONTRACT:
+ *  - every rule targets `.seasonal-*` classes exclusively;
+ *  - nothing here changes layout, spacing, typography or colors of the
+ *    existing LeakLens UI (the layer is fixed + pointer-events: none);
+ *  - animation presets are tiny transform/opacity keyframes — no JS
+ *    animation libraries;
+ *  - prefers-reduced-motion disables all movement;
+ *  - small screens get a reduced particle count.
+ */
+
+.seasonal-layer {
+  pointer-events: none;
+}
+
+.seasonal-particle {
+  position: absolute;
+  opacity: 0.55;
+  will-change: transform, opacity;
+  line-height: 0;
+}
+
+.seasonal-particle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.seasonal-corner {
+  position: absolute;
+  opacity: 0.6;
+  will-change: opacity;
+}
+
+.seasonal-corner svg {
+  display: block;
+}
+
+/* ---- animation presets (whitelist matches types.ts) ---- */
+
+@keyframes sl-fall {
+  from {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(4vw, 112vh, 0) rotate(220deg);
+  }
+}
+
+@keyframes sl-drift {
+  0% {
+    transform: translate3d(0, -8vh, 0);
+  }
+  50% {
+    transform: translate3d(3vw, 50vh, 0);
+  }
+  100% {
+    transform: translate3d(-2vw, 110vh, 0);
+  }
+}
+
+@keyframes sl-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(6px, -14px, 0);
+  }
+}
+
+@keyframes sl-twinkle {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+@keyframes sl-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.seasonal-anim-fall {
+  animation-name: sl-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.seasonal-anim-drift {
+  animation-name: sl-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.seasonal-anim-float {
+  animation-name: sl-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.seasonal-anim-twinkle {
+  animation-name: sl-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.seasonal-corner-breathe {
+  animation: sl-breathe 6s ease-in-out infinite;
+}
+
+/* ---- accessibility: no motion for reduced-motion users ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-particle,
+  .seasonal-corner {
+    animation: none !important;
+  }
+  .seasonal-particle {
+    opacity: 0.28;
+  }
+  .seasonal-corner {
+    opacity: 0.55;
+  }
+}
+
+/* ---- mobile performance: fewer particles on small screens ---- */
+
+@media (max-width: 640px) {
+  .seasonal-particle:nth-child(n + 7) {
+    display: none;
+  }
+  .seasonal-corner {
+    transform: scale(0.75);
+    transform-origin: top right;
+  }
+}

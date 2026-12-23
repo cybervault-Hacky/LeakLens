@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Finding } from '../services/secretScanner'
 import { saveScan } from './persistence'
 
@@ -7,7 +7,10 @@ const mockState = vi.hoisted(() => ({
   userId: 'user-123' as string | null,
   scanInserts: [] as Array<Record<string, unknown>>,
   findingInserts: [] as Array<Array<Record<string, unknown>>>,
+  rollbacks: [] as Array<unknown>,
   failScanInsert: false,
+  failFindingsInsert: false,
+  failRollback: false,
   throwOnFrom: false,
 }))
 
@@ -27,12 +30,24 @@ vi.mock('./supabase', () => {
               }),
             }
           },
+          delete: () => ({
+            eq: async (_col: string, value: unknown) => {
+              mockState.rollbacks.push(value)
+              return mockState.failRollback
+                ? { error: { message: 'delete failed' } }
+                : { error: null }
+            },
+          }),
         }
       }
       return {
         insert(rows: Array<Record<string, unknown>>) {
           mockState.findingInserts.push(rows)
-          return Promise.resolve({ error: null })
+          return Promise.resolve(
+            mockState.failFindingsInsert
+              ? { error: { message: 'permission denied for table scans', code: '42501' } }
+              : { error: null },
+          )
         },
       }
     },
@@ -72,8 +87,16 @@ beforeEach(() => {
   mockState.userId = 'user-123'
   mockState.scanInserts.length = 0
   mockState.findingInserts.length = 0
+  mockState.rollbacks.length = 0
   mockState.failScanInsert = false
+  mockState.failFindingsInsert = false
+  mockState.failRollback = false
   mockState.throwOnFrom = false
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('saveScan', () => {
@@ -87,7 +110,8 @@ describe('saveScan', () => {
   it('reports an auth failure when no session can be established', async () => {
     mockState.userId = null
     const res = await saveScan({ name: 'x', filesScanned: 1, findings: [] })
-    expect(res).toEqual({ ok: false, reason: 'auth' })
+    expect(res).toMatchObject({ ok: false, reason: 'auth' })
+    expect(res.ok === false && res.detail).toBeTruthy()
     expect(mockState.scanInserts).toHaveLength(0)
   })
 
@@ -112,7 +136,7 @@ describe('saveScan', () => {
     ]
 
     const res = await saveScan({ name: 'config.js', filesScanned: 1, findings })
-    expect(res).toEqual({ ok: true })
+    expect(res).toEqual({ ok: true, scanId: 'scan-1' })
 
     // Scan row: only safe metadata, tied to the authenticated user.
     expect(mockState.scanInserts).toHaveLength(1)
@@ -147,7 +171,7 @@ describe('saveScan', () => {
 
   it('records zero-finding scans with null severity and no findings rows', async () => {
     const res = await saveScan({ name: 'clean.js', filesScanned: 1, findings: [] })
-    expect(res).toEqual({ ok: true })
+    expect(res).toEqual({ ok: true, scanId: 'scan-1' })
     expect(mockState.scanInserts[0]).toMatchObject({
       findings_count: 0,
       severity: null,
@@ -155,11 +179,46 @@ describe('saveScan', () => {
     expect(mockState.findingInserts).toHaveLength(0)
   })
 
-  it('reports a save failure when the scan insert fails', async () => {
+  it('reports a save failure carrying the ACTUAL database error', async () => {
+    const errorSpy = vi.mocked(console.error)
     mockState.failScanInsert = true
     const res = await saveScan({ name: 'x', filesScanned: 1, findings: [] })
-    expect(res).toEqual({ ok: false, reason: 'save' })
+    expect(res).toEqual({ ok: false, reason: 'save', detail: 'insert failed' })
     expect(mockState.findingInserts).toHaveLength(0)
+    // The real error is logged (message only — no payloads/secrets).
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[LeakLens] saveScan: scan insert failed —',
+      'insert failed',
+    )
+  })
+
+  it('rolls back the scan row when the findings insert fails, and reports the real error', async () => {
+    mockState.failFindingsInsert = true
+    const findings = [finding()]
+    const res = await saveScan({ name: 'x', filesScanned: 1, findings })
+    expect(res).toEqual({
+      ok: false,
+      reason: 'save',
+      detail: 'permission denied for table scans [42501]',
+    })
+    // Parent scan row deleted so history never shows a partial save.
+    expect(mockState.rollbacks).toEqual(['scan-1'])
+    expect(vi.mocked(console.error)).toHaveBeenCalledWith(
+      '[LeakLens] saveScan: findings insert failed —',
+      'permission denied for table scans [42501]',
+    )
+  })
+
+  it('reports both errors when a findings failure cannot be rolled back', async () => {
+    mockState.failFindingsInsert = true
+    mockState.failRollback = true
+    const res = await saveScan({ name: 'x', filesScanned: 1, findings: [finding()] })
+    expect(res.ok).toBe(false)
+    if (!res.ok) {
+      expect(res.detail).toContain('permission denied for table scans')
+      expect(res.detail).toContain('rollback failed')
+      expect(res.detail).toContain('delete failed')
+    }
   })
 
   it('never rejects — unexpected client exceptions resolve to a save failure', async () => {
@@ -167,6 +226,7 @@ describe('saveScan', () => {
     await expect(saveScan({ name: 'x', filesScanned: 1, findings: [] })).resolves.toEqual({
       ok: false,
       reason: 'save',
+      detail: 'unexpected client failure',
     })
   })
 })

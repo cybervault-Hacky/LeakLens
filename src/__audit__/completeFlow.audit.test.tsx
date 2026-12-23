@@ -20,6 +20,7 @@ const db = vi.hoisted(() => ({
   userPromise: null as Promise<string | null> | null,
   scanRows: [] as Array<Record<string, unknown>>,
   findingRows: [] as Array<Record<string, unknown>>,
+  scanInsertError: null as string | null,
 }))
 
 vi.mock('../lib/supabase', () => {
@@ -31,6 +32,9 @@ vi.mock('../lib/supabase', () => {
             return {
               select: () => ({
                 single: async () => {
+                  if (db.scanInsertError) {
+                    return { data: null, error: { message: db.scanInsertError, code: '42501' } }
+                  }
                   const id = `scan-${db.scanRows.length + 1}`
                   db.scanRows.push({ id, created_at: new Date().toISOString(), ...row })
                   return { data: { id }, error: null }
@@ -104,6 +108,7 @@ beforeEach(() => {
   db.userPromise = null
   db.scanRows = []
   db.findingRows = []
+  db.scanInsertError = null
 })
 
 afterEach(() => {
@@ -185,6 +190,32 @@ describe('complete flow: scan → detection → auth → save → history', () =
     fireEvent.click(screen.getByRole('link', { name: 'Scan History' }))
     expect(await screen.findByText('api-gateway-service')).toBeTruthy()
     expect(screen.getByText('Sample data')).toBeTruthy()
+  })
+
+  it('save failure shows the ACTUAL database error in the toast (no generic message)', async () => {
+    db.scanInsertError = 'permission denied for table scans'
+    const logged: unknown[][] = []
+    vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => logged.push(a))
+
+    renderAt('/scan/new')
+    pasteAndScan(AWS_DOCS_EXAMPLE)
+
+    // Detection still runs locally — engine independent of the save.
+    expect(await screen.findByText('AWS Access Key ID')).toBeTruthy()
+
+    // The toast carries the real Supabase/PostgREST error, not "failed".
+    expect(
+      await screen.findByText(/saving it to history failed: permission denied for table scans/),
+    ).toBeTruthy()
+
+    // The same error is logged to the console (message only, no payloads).
+    expect(JSON.stringify(logged)).toContain('permission denied for table scans')
+
+    // Nothing was saved → history stays honestly empty.
+    expect(db.scanRows).toHaveLength(0)
+    fireEvent.click(screen.getByRole('link', { name: 'Scan History' }))
+    expect(await screen.findByText('No scan history yet')).toBeTruthy()
+    expect(screen.queryByText('Sample data')).toBeNull()
   })
 
   it('produces no console errors across the full flow', async () => {
