@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+npm-debug.log*
+
+# Local environment files (never commit credentials)
+.env
+.env.*
+!.env.example
