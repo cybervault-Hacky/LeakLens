@@ -1,20 +1,35 @@
 /**
  * scam-url-check — server-side redirect inspection only.
  *
- * DNS-rebinding safe by construction: the hostname is resolved ONCE with
- * Deno.resolveDns, every returned A/AAAA address is validated against the
- * unified non-public blocklist, and the outbound connection is then made
- * to a VALIDATED IP literal with Deno.connect / Deno.connectTls — never
- * by fetching the hostname, which would re-resolve DNS. The original
- * hostname is preserved for the Host header and, for HTTPS, for TLS SNI /
- * certificate verification. Requests are HTTP/1.1 HEAD only, with a hard
- * per-hop timeout and a response-header size cap. No page bodies are
- * downloaded, no JavaScript is executed, and every redirect hop is
- * validated independently. Fails closed on any DNS, validation, or
- * transport error.
+ * Transport handling by scheme (verified against the Deno 2.9 runtime):
+ *
+ * - HTTP: fully DNS-rebinding safe. The hostname is resolved ONCE,
+ *   explicitly as A and AAAA records, every address is validated against
+ *   the unified non-public blocklist, and the connection is made to a
+ *   VALIDATED IP literal with Deno.connect — never by fetching the
+ *   hostname, which would re-resolve DNS. The original hostname goes in
+ *   the Host header. HTTP/1.1 HEAD only, hard per-hop timeout, header
+ *   size cap.
+ *
+ * - HTTPS: Deno's TCP TLS API cannot pin an IP literal while verifying
+ *   the certificate against the original hostname (hostname drives both
+ *   connection and verification, and verification is skipped for IP
+ *   literals). Connecting to an IP would silently drop hostname
+ *   verification, so HTTPS instead uses fetch() against the hostname
+ *   (correct SNI + certificate verification) guarded by pre- and
+ *   post-fetch DNS resolution: both lookups must return only public
+ *   addresses and identical address sets, otherwise the hop is
+ *   rejected. RESIDUAL RISK: a residual TOCTOU window remains between
+ *   the post-check and fetch's internal resolution for an attacker
+ *   controlling DNS with zero TTL. This is documented, not hidden.
+ *
+ * No page bodies are downloaded, no JavaScript is executed, and every
+ * redirect hop is validated independently. Fails closed on any DNS,
+ * validation, or transport error.
  *
  * Rate limited per authenticated user through the shared, persistent
- * consume_rate_limit() database function (migration 0010).
+ * consume_rate_limit() database function (migration 0010, atomicity
+ * hardened in 0011).
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
@@ -128,21 +143,33 @@ function validateUrl(raw: string): string | null {
   return null
 }
 
-/** Resolve once; return only validated, non-public-free addresses. */
+/**
+ * Resolve once — explicitly as A and AAAA records. Every returned
+ * address must be public. A missing record type (e.g. no AAAA records
+ * for an IPv4-only host) is tolerated; an empty total result fails the
+ * hop closed. Connections are made only to addresses returned here, in
+ * order (IPv4 first, then IPv6).
+ */
 async function resolveValidatedIps(hostname: string): Promise<{ ips: string[]; error: string | null }> {
-  let records: Array<{ address: string }> = []
-  try {
-    for await (const record of Deno.resolveDns(hostname)) {
-      records.push({ address: record.address })
+  const recordTypes: Array<'A' | 'AAAA'> = ['A', 'AAAA']
+  const addresses: string[] = []
+  for (const recordType of recordTypes) {
+    try {
+      // Deno.resolveDns returns Promise<string[]> (not an async
+      // iterable) — await it directly.
+      const records = await Deno.resolveDns(hostname, recordType)
+      addresses.push(...records)
+    } catch {
+      // A single record type may legitimately not exist (e.g. an
+      // IPv4-only host has no AAAA records). Only an empty total
+      // result fails the hop closed.
     }
-  } catch {
-    return { ips: [], error: `Could not resolve ${hostname}.` }
   }
-  if (records.length === 0) return { ips: [], error: `Could not resolve ${hostname}.` }
-  if (records.some((r) => isPrivateIp(r.address))) {
+  if (addresses.length === 0) return { ips: [], error: `Could not resolve ${hostname}.` }
+  if (addresses.some((address) => isPrivateIp(address))) {
     return { ips: [], error: `The address for ${hostname} resolves to a private or internal IP.` }
   }
-  return { ips: records.map((r) => r.address), error: null }
+  return { ips: addresses, error: null }
 }
 
 interface HeadResult {
@@ -151,12 +178,12 @@ interface HeadResult {
 }
 
 /**
- * One pinned HEAD request. Connects to the validated IP literal; the
- * original hostname goes in the Host header (and TLS SNI/cert check).
- * Reads at most MAX_HEADER_BYTES until the end of the header block.
+ * One pinned HTTP HEAD request. Connects to the validated IP literal;
+ * the original hostname goes in the Host header. Reads at most
+ * MAX_HEADER_BYTES until the end of the header block.
  */
-async function pinnedHead(url: URL, ip: string, signal: AbortSignal): Promise<HeadResult> {
-  const port = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80
+async function pinnedHttpHead(url: URL, ip: string, signal: AbortSignal): Promise<HeadResult> {
+  const port = url.port ? Number(url.port) : 80
   const hostHeader = url.hostname.includes(':') && !url.hostname.startsWith('[') ? `[${url.hostname}]` : url.hostname
   const request =
     `HEAD ${url.pathname || '/'}${url.search} HTTP/1.1\r\n` +
@@ -165,19 +192,13 @@ async function pinnedHead(url: URL, ip: string, signal: AbortSignal): Promise<He
     'Accept: */*\r\n' +
     'Connection: close\r\n\r\n'
 
-  let conn: Deno.Conn
-  if (url.protocol === 'https:') {
-    // serverName keeps SNI / certificate verification against the real
-    // hostname while the TCP connection goes to the validated IP. If the
-    // runtime ignored serverName, verification would fail closed.
-    conn = await Deno.connectTls({ hostname: ip, port, serverName: url.hostname, transport: 'tcp', signal })
-  } else {
-    conn = await Deno.connect({ hostname: ip, port, transport: 'tcp', signal })
-  }
+  const conn = await Deno.connect({ hostname: ip, port, transport: 'tcp', signal })
   try {
+    // NOTE: do not writer.close() here — in Deno it fully closes the
+    // socket, which would prevent reading the response. Cleanup happens
+    // in finally.
     const writer = conn.writable.getWriter()
     await writer.write(new TextEncoder().encode(request))
-    await writer.close()
 
     const reader = conn.readable.getReader()
     const chunks: Uint8Array[] = []
@@ -204,11 +225,48 @@ async function pinnedHead(url: URL, ip: string, signal: AbortSignal): Promise<He
     }
     return { status: Number(statusMatch[1]), location }
   } finally {
-    conn.close()
+    // Closing after the peer closed (or after writer.close()) can raise
+    // BadResource; cleanup must never mask a successful HEAD.
+    try { conn.close() } catch { /* already closed */ }
   }
 }
 
+/**
+ * HTTPS HEAD with correct SNI + certificate verification via fetch(),
+ * guarded by pre/post DNS validation. Deno cannot pin an IP literal
+ * while verifying the certificate against the hostname, so this
+ * double-check rejects the hop when DNS answers change between the two
+ * lookups or any address is non-public. A residual TOCTOU window
+ * remains (documented in the file header).
+ */
+async function guardedHttpsHead(url: URL): Promise<HeadResult> {
+  const before = await resolveValidatedIps(url.hostname)
+  if (before.error) throw new Error(before.error)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'LeakLens-ScamCheck/1.0' },
+    })
+  } catch {
+    throw new Error('The server did not respond in time.')
+  } finally {
+    clearTimeout(timer)
+  }
+  const after = await resolveValidatedIps(url.hostname)
+  if (after.error) throw new Error(after.error)
+  if (after.ips.sort().join(',') !== before.ips.sort().join(',')) {
+    throw new Error('DNS answers changed during the check. Refusing to trust the result.')
+  }
+  return { status: res.status, location: res.headers.get('location') }
+}
+
 async function headWithValidatedIps(url: URL): Promise<HeadResult> {
+  if (url.protocol === 'https:') return guardedHttpsHead(url)
   const { ips, error } = await resolveValidatedIps(url.hostname)
   if (error) throw new Error(error)
   let lastError: unknown = null
@@ -216,7 +274,7 @@ async function headWithValidatedIps(url: URL): Promise<HeadResult> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
     try {
-      return await pinnedHead(url, ip, controller.signal)
+      return await pinnedHttpHead(url, ip, controller.signal)
     } catch (err) {
       lastError = err
     } finally {
@@ -239,7 +297,7 @@ Deno.serve(async (req: Request) => {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return json({ ok: false, error: 'Authentication required.' }, 401)
 
-  // Persistent, shared rate limiting (migration 0010). Fail closed.
+  // Persistent, shared rate limiting (migrations 0010/0011). Fail closed.
   const { data: allowed, error: rateError } = await supabase.rpc('consume_rate_limit', {
     p_bucket_key: `scam-url-check:${user.id}`,
     p_limit: RATE_LIMIT,
