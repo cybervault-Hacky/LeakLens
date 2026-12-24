@@ -7,7 +7,6 @@
  * browser. When keys are added later, the same endpoints start working —
  * the client code does not change.
  */
-import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +33,59 @@ function redact(text: string): string {
     .replace(/(password|passwd|pwd|secret|token|api[_-]?key|authorization)\s*[:=]\s*\S+/gi, '$1=[REDACTED]')
     .replace(/\b(?:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g, '[EMAIL REDACTED]')
     .replace(/\b(?:Bearer|bearer)\s+\S+/g, 'Bearer [REDACTED]')
+}
+
+/**
+ * Dependency-free Supabase access.
+ *
+ * The Edge Runtime boots with --no-remote, so a `jsr:` (or `npm:`) import
+ * of @supabase/supabase-js fails before any request is served (503). The
+ * gateway only needs two calls, both plain REST:
+ *   GET  {SUPABASE_URL}/auth/v1/user            (validate the caller JWT)
+ *   POST {SUPABASE_URL}/rest/v1/rpc/consume_rate_limit
+ * Both use the caller's own Authorization header, so the server-side
+ * `<feature>:<auth.uid()>` binding in migration 0011 is preserved exactly.
+ */
+async function getAuthenticatedUserId(authHeader: string): Promise<string | null> {
+  const url = Deno.env.get('SUPABASE_URL')
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+  if (!url || !anonKey) return null
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: anonKey, Authorization: authHeader },
+    })
+    if (!res.ok) return null
+    const user = await res.json() as { id?: unknown }
+    return typeof user.id === 'string' && user.id.length > 0 ? user.id : null
+  } catch {
+    return null
+  }
+}
+
+async function consumeRateLimit(authHeader: string, bucketKey: string): Promise<boolean | null> {
+  const url = Deno.env.get('SUPABASE_URL')
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+  if (!url || !anonKey) return null
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/consume_rate_limit`, {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        p_bucket_key: bucketKey,
+        p_limit: RATE_LIMIT,
+        p_window_seconds: RATE_WINDOW_SECONDS,
+      }),
+    })
+    if (!res.ok) return null
+    const allowed = await res.json()
+    return typeof allowed === 'boolean' ? allowed : null
+  } catch {
+    return null
+  }
 }
 
 interface GatewayRequest {
@@ -73,12 +125,8 @@ Deno.serve(async (req: Request) => {
 
   const authHeader = req.headers.get('Authorization') ?? ''
   if (!authHeader.startsWith('Bearer ')) return json({ ok: false, error: 'Authentication required.' }, 401)
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: authHeader } },
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return json({ ok: false, error: 'Authentication required.' }, 401)
+  const userId = await getAuthenticatedUserId(authHeader)
+  if (!userId) return json({ ok: false, error: 'Authentication required.' }, 401)
 
   const contentType = req.headers.get('Content-Type') ?? ''
   if (!contentType.toLowerCase().includes('application/json')) {
@@ -133,12 +181,8 @@ Deno.serve(async (req: Request) => {
     if (!geminiKey && !groqKey) {
       return json({ ok: false, code: 'not_configured', error: 'No AI provider is configured yet. The deterministic seasonal appearance is in use.' })
     }
-    const { data: allowed, error: rateError } = await supabase.rpc('consume_rate_limit', {
-      p_bucket_key: `ai-gateway:${user.id}`,
-      p_limit: RATE_LIMIT,
-      p_window_seconds: RATE_WINDOW_SECONDS,
-    })
-    if (rateError) return json({ ok: false, code: 'unavailable', error: 'Rate limiter unavailable. Try again shortly.' }, 503)
+    const allowed = await consumeRateLimit(authHeader, `ai-gateway:${userId}`)
+    if (allowed === null) return json({ ok: false, code: 'unavailable', error: 'Rate limiter unavailable. Try again shortly.' }, 503)
     if (!allowed) {
       return json({ ok: false, code: 'rate_limited', error: `Too many AI requests. Limit: ${RATE_LIMIT} per ${RATE_WINDOW_SECONDS} seconds.` }, 429, { 'Retry-After': String(RATE_WINDOW_SECONDS) })
     }
@@ -192,12 +236,8 @@ Deno.serve(async (req: Request) => {
   // Persistent, shared rate limiting via consume_rate_limit() (migration
   // 0010). This replaces the old per-isolate in-memory counter, which
   // reset on cold starts and differed between isolates. Fail closed.
-  const { data: allowed, error: rateError } = await supabase.rpc('consume_rate_limit', {
-    p_bucket_key: `ai-gateway:${user.id}`,
-    p_limit: RATE_LIMIT,
-    p_window_seconds: RATE_WINDOW_SECONDS,
-  })
-  if (rateError) return json({ ok: false, code: 'unavailable', error: 'Rate limiter unavailable. Try again shortly.' }, 503)
+  const allowed = await consumeRateLimit(authHeader, `ai-gateway:${userId}`)
+  if (allowed === null) return json({ ok: false, code: 'unavailable', error: 'Rate limiter unavailable. Try again shortly.' }, 503)
   if (!allowed) {
     return json({ ok: false, code: 'rate_limited', error: `Too many AI requests. Limit: ${RATE_LIMIT} per ${RATE_WINDOW_SECONDS} seconds.` }, 429, { 'Retry-After': String(RATE_WINDOW_SECONDS) })
   }
