@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Building2,
@@ -20,6 +20,14 @@ import { Toggle } from '../components/ui/Toggle'
 import { useToast } from '../components/ui/Toast'
 import { NotificationSection } from '../components/settings/NotificationSection'
 import { EVENT_CALENDAR, SUPPORTED_COUNTRIES } from '../lib/seasonal/events'
+import { activeEvent, leadInEvent, upcomingEvent } from '../lib/seasonal/calendar'
+import {
+  clearSeasonalAiCache,
+  fallbackSeasonalAiConfig,
+  getSeasonalAiStatus,
+} from '../lib/seasonal/seasonal-ai'
+import type { AiProviderStatus } from '../lib/ai/types'
+import { Sticker } from '../components/seasonal/Stickers'
 import {
   loadSeasonalPreference,
   saveSeasonalPreference,
@@ -107,6 +115,40 @@ export function Settings() {
   function updateSeasonal(patch: Partial<SeasonalPreference>) {
     const next = saveSeasonalPreference({ ...seasonal, ...patch })
     setSeasonal(next)
+  }
+
+  // Seasonal Event AI — provider status is fetched once; the event maths
+  // is pure calendar logic over the manual country (or unknown).
+  const [aiStatus, setAiStatus] = useState<AiProviderStatus | null>(null)
+  useEffect(() => {
+    let alive = true
+    getSeasonalAiStatus()
+      .then((status) => {
+        if (alive) setAiStatus(status)
+      })
+      .catch(() => {
+        if (alive) setAiStatus(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const seasonalNow = new Date()
+  const currentEvent =
+    activeEvent(seasonal.country, seasonalNow) ?? leadInEvent(seasonal.country, seasonalNow)
+  const nextUpcoming = upcomingEvent(seasonal.country, seasonalNow)
+  const previewEvent = seasonal.previewEventId
+    ? EVENT_CALENDAR.find((e) => e.id === seasonal.previewEventId) ?? null
+    : null
+  const displayEvent = previewEvent ?? currentEvent
+  const displayConfig = displayEvent ? fallbackSeasonalAiConfig(displayEvent) : null
+
+  function restoreDefaultSeasonal() {
+    clearSeasonalAiCache()
+    const next = saveSeasonalPreference({ mode: 'automatic', country: null, previewEventId: null })
+    setSeasonal(next)
+    toast('Seasonal appearance restored to defaults.', 'success')
   }
 
   function persist(next: SavedSettings): boolean {
@@ -448,6 +490,93 @@ export function Settings() {
             </select>
           }
         />
+        {/* Seasonal Event AI — status, upcoming activation, previews. */}
+        <div className="mt-4 space-y-3 rounded-lg border border-line bg-surface-2 p-4">
+          <p className="text-sm font-medium text-ink">Seasonal Event AI</p>
+          <p className="text-xs text-ink-muted">
+            Eligible events activate 10 days before their start date. The Seasonal Event
+            Engine stays in charge of dates, countries and your Automatic / On / Off
+            setting — AI only chooses the visual treatment, and only for eligible events.
+          </p>
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-ink-subtle">Current event</dt>
+              <dd className="font-medium text-ink">
+                {currentEvent ? currentEvent.name : 'None right now'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-subtle">Upcoming event</dt>
+              <dd className="font-medium text-ink">
+                {nextUpcoming
+                  ? `${nextUpcoming.event.name} — starts ${nextUpcoming.start.toLocaleDateString()}`
+                  : 'None scheduled'}
+                {nextUpcoming && nextUpcoming.daysUntilActivation > 0
+                  ? ` · activates in ${nextUpcoming.daysUntilActivation} day${nextUpcoming.daysUntilActivation === 1 ? '' : 's'}`
+                  : nextUpcoming
+                    ? ' · already eligible'
+                    : ''}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-subtle">AI provider</dt>
+              <dd className="font-medium text-ink">
+                {!aiStatus
+                  ? 'Checking…'
+                  : aiStatus.configured
+                    ? `Connected (${aiStatus.provider})`
+                    : 'Not configured — deterministic appearance in use'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-subtle">Visual source</dt>
+              <dd className="font-medium text-ink">
+                {aiStatus?.configured
+                  ? 'AI-generated, validated against the seasonal schema'
+                  : 'Predefined configuration (no provider key needed)'}
+              </dd>
+            </div>
+          </dl>
+          {displayEvent && displayConfig ? (
+            <div>
+              <p className="mb-2 text-xs text-ink-subtle">
+                Preview — {displayEvent.name} ({seasonal.previewEventId ? 'manual preview' : 'live schedule'})
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {(['light', 'dark'] as const).map((mode) => (
+                  <div
+                    key={mode}
+                    data-testid={`seasonal-ai-preview-${mode}`}
+                    className={
+                      mode === 'light'
+                        ? 'flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2'
+                        : 'flex items-center gap-1.5 rounded-lg border border-line bg-slate-900 px-3 py-2'
+                    }
+                  >
+                    <span className="mr-1 text-[10px] uppercase tracking-wide text-ink-subtle">
+                      {mode}
+                    </span>
+                    {displayConfig.stickers.map((id, i) => (
+                      <Sticker
+                        key={`${id}-${i}`}
+                        id={id}
+                        color={mode === 'light' ? displayConfig.accentLight : displayConfig.accentDark}
+                        size={22}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-ink-subtle">No seasonal event to preview right now.</p>
+          )}
+          <div>
+            <Button variant="secondary" onClick={restoreDefaultSeasonal}>
+              Restore default seasonal appearance
+            </Button>
+          </div>
+        </div>
         <p className="text-xs text-ink-subtle">
           Decorations render as a separate overlay with pointer-events disabled. Country detection
           uses country-level IP services only (never GPS) and is cached on this device for seven

@@ -3,6 +3,7 @@ import {
   CalendarClock,
   CircleHelp,
   FileText,
+  Footprints,
   Globe,
   History,
   LayoutDashboard,
@@ -12,7 +13,11 @@ import {
   Moon,
   ScanLine,
   Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
   Sun,
+  Users,
 } from 'lucide-react'
 import { Logo } from '../ui/Logo'
 import { NotificationBell } from '../notifications/NotificationBell'
@@ -28,6 +33,11 @@ const navItems = [
   { to: '/findings', label: 'Findings Center', icon: ListChecks, end: false },
   { to: '/reports', label: 'Security Reports', icon: FileText, end: false },
   { to: '/history', label: 'Scan History', icon: History, end: false },
+  { to: '/guardian', label: 'Guardian AI', icon: ShieldCheck, end: false, group: 'Safety & Trust' },
+  { to: '/scam-checker', label: 'Scam Checker', icon: ShieldAlert, end: false, group: 'Safety & Trust' },
+  { to: '/digital-footprint', label: 'Digital Footprint', icon: Footprints, end: false, group: 'Safety & Trust' },
+  { to: '/family-safety', label: 'Family Safety', icon: Users, end: false, group: 'Safety & Trust' },
+  { to: '/assistant', label: 'AI Assistant', icon: Sparkles, end: false, group: 'Safety & Trust' },
   { to: '/help', label: 'Help', icon: CircleHelp, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ]
@@ -67,8 +77,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <p className="px-2 pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
           Menu
         </p>
-        {navItems.map((item) => (
-          <NavLink
+        {navItems.map((item, index) => (
+          <span key={item.to}>
+            {item.group && item.group !== (navItems[index - 1] as { group?: string } | undefined)?.group && (
+              <p className="px-2 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">{item.group}</p>
+            )}
+            <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
@@ -91,7 +105,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 <span>{item.label}</span>
               </>
             )}
-          </NavLink>
+            </NavLink>
+          </span>
         ))}
       </nav>
 

@@ -9,6 +9,11 @@ import { NewScan } from './pages/NewScan'
 import { ScanHistory } from './pages/ScanHistory'
 import { Settings } from './pages/Settings'
 import { Help } from './pages/Help'
+import { Guardian } from './pages/Guardian'
+import { ScamChecker } from './pages/ScamChecker'
+import { DigitalFootprint } from './pages/DigitalFootprint'
+import { FamilySafety } from './pages/FamilySafety'
+import { Assistant } from './pages/Assistant'
 import { WebsiteSecurity } from './pages/WebsiteSecurity'
 import { FindingsCenter } from './pages/FindingsCenter'
 import { SecurityReports } from './pages/SecurityReports'
@@ -45,6 +50,11 @@ export default function App() {
               <Route path="history" element={<ScanHistory />} />
               <Route path="settings" element={<Settings />} />
               <Route path="help" element={<Help />} />
+              <Route path="guardian" element={<Guardian />} />
+              <Route path="scam-checker" element={<ScamChecker />} />
+              <Route path="digital-footprint" element={<DigitalFootprint />} />
+              <Route path="family-safety" element={<FamilySafety />} />
+              <Route path="assistant" element={<Assistant />} />
               <Route path="website" element={<WebsiteSecurity />} />
               <Route path="scheduled-scans" element={<ScheduledScans />} />
               <Route path="findings" element={<FindingsCenter />} />

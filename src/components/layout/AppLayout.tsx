@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import { Menu } from 'lucide-react'
+import { Menu, Sparkles } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Logo } from '../ui/Logo'
 import { NotificationBell } from '../notifications/NotificationBell'

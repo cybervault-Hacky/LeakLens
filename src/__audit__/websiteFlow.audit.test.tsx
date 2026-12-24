@@ -257,6 +257,11 @@ describe('Website Security navigation', () => {
       'Findings Center',
       'Security Reports',
       'Scan History',
+      'Guardian AI',
+      'Scam Checker',
+      'Digital Footprint',
+      'Family Safety',
+      'AI Assistant',
       'Help',
       'Settings',
     ])
