@@ -59,7 +59,7 @@ export function ScamChecker() {
     try {
       const { data, error: invokeError } = await supabase.functions.invoke('scam-url-check', { body: { url: input.trim() } })
       if (invokeError || !data) {
-        setRedirectInfo('The server-side redirect check is not available yet (the edge function is not deployed). The rule-based analysis above still applies.')
+        setRedirectInfo('The server-side redirect check could not complete right now. The rule-based analysis above still applies.')
         return
       }
       const payload = data as { ok?: boolean; error?: string; hops?: Array<{ from: string; to: string }> }

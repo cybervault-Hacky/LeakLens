@@ -132,6 +132,38 @@ describe('disable = complete removal', () => {
   })
 })
 
+describe('Seasonal Event AI — sticker rendering and Off guarantees', () => {
+  it('mode off never invokes detection or network activity', async () => {
+    saveSeasonalPreference({ mode: 'off' })
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    renderApp('/')
+    await new Promise((r) => setTimeout(r, 60))
+    expect(screen.queryByTestId('seasonal-layer')).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('Christmas preview renders static sticker clusters, no animated particles', async () => {
+    saveSeasonalPreference({ mode: 'on', previewEventId: 'christmas' })
+    renderApp('/')
+    const layer = await screen.findByTestId('seasonal-layer')
+    expect(layer.getAttribute('data-event')).toBe('christmas')
+    // Sticker clusters in corners; never animated particle spans.
+    expect(screen.getByTestId('seasonal-stickers-top-left')).toBeTruthy()
+    expect(screen.getByTestId('seasonal-stickers-top-right')).toBeTruthy()
+    expect(document.querySelector('.seasonal-particle')).toBeNull()
+    // Wreath / pine-branch / holly / bell SVGs are present as static art.
+    expect(layer.querySelectorAll('svg').length).toBeGreaterThanOrEqual(4)
+    expect(screen.getByTestId('seasonal-greeting').textContent).toBeTruthy()
+  })
+
+  it('Settings shows the Seasonal Event AI panel with honest provider status', async () => {
+    renderApp('/settings')
+    expect(await screen.findByText('Seasonal Event AI')).toBeTruthy()
+    expect(await screen.findByText(/Not configured — deterministic appearance in use/)).toBeTruthy()
+  })
+})
+
 describe('Settings → Seasonal Experience controls', () => {
   it('offers Automatic / On / Off and persists the choice', async () => {
     renderApp('/settings')

@@ -47,7 +47,15 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
   }, [])
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+    const el = scrollRef.current
+    if (!el) return
+    // Guarded: scrollTo is not implemented in every DOM (jsdom, some
+    // embedded WebViews) — fall back to direct scrollTop assignment.
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    } else {
+      el.scrollTop = el.scrollHeight
+    }
   }, [messages, busy])
 
   async function ask(raw: string) {
