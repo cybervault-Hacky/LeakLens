@@ -22,7 +22,73 @@ beforeEach(() => {
 describe('AI gateway client — honest unavailable state', () => {
   it('reports not-configured when the edge function says so', async () => {
     fake.invoke.mockResolvedValue({ data: { configured: false, provider: 'none', detail: 'No AI provider is configured yet.' }, error: null })
-    expect(await getAiProviderStatus()).toMatchObject({ configured: false, provider: 'none' })
+    expect(await getAiProviderStatus()).toMatchObject({ configured: false, provider: 'none', reachable: true })
+  })
+
+  it('reports configured Gemini status from the gateway', async () => {
+    fake.invoke.mockResolvedValue({ data: { configured: true, provider: 'gemini', detail: 'AI provider connected: gemini.' }, error: null })
+    expect(await getAiProviderStatus()).toMatchObject({ configured: true, provider: 'gemini', reachable: true })
+  })
+
+  it('reports a failed status probe as unknown, not unconfigured', async () => {
+    fake.invoke.mockResolvedValue({ data: null, error: new Error('Failed to fetch') })
+    expect(await getAiProviderStatus()).toMatchObject({ configured: false, reachable: false })
+  })
+
+  it('identifies a genuine gateway reply as Gemini', async () => {
+    fake.invoke.mockResolvedValue({ data: { ok: true, provider: 'gemini', model: 'gemini-1.5-flash', text: 'Hello from Gemini.' }, error: null })
+    const result = await sendAiRequest({ feature: 'assistant', prompt: 'hello' })
+    expect(result).toMatchObject({ ok: true, provider: 'gemini', text: 'Hello from Gemini.' })
+  })
+
+  it('maps a non-2xx rate_limited response body instead of guessing', async () => {
+    fake.invoke.mockResolvedValue({
+      data: null,
+      error: new Error('FunctionsHttpError'),
+      response: new Response(JSON.stringify({ ok: false, code: 'rate_limited', error: 'Too many AI requests.' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    })
+    const result = await sendAiRequest({ feature: 'assistant', prompt: 'hello' })
+    expect(result).toMatchObject({ ok: false, code: 'rate_limited', error: 'Too many AI requests.' })
+  })
+
+  it('maps a 401 response to an auth failure', async () => {
+    fake.invoke.mockResolvedValue({
+      data: null,
+      error: new Error('FunctionsHttpError'),
+      response: new Response(JSON.stringify({ ok: false, error: 'Authentication required.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    })
+    expect(await sendAiRequest({ feature: 'assistant', prompt: 'hello' })).toMatchObject({ ok: false, code: 'auth' })
+  })
+
+  it('treats a 2xx provider failure as unavailable', async () => {
+    fake.invoke.mockResolvedValue({ data: { ok: false, code: 'unavailable', error: 'The AI provider is currently unavailable.' }, error: null })
+    expect(await sendAiRequest({ feature: 'assistant', prompt: 'hello' })).toMatchObject({ ok: false, code: 'unavailable' })
+  })
+
+  it('times out instead of hanging on a stuck gateway', async () => {
+    vi.useFakeTimers()
+    try {
+      fake.invoke.mockImplementation((_name: string, opts: { signal?: AbortSignal }) =>
+        new Promise((resolve) => {
+          opts.signal?.addEventListener('abort', () =>
+            resolve({ data: null, error: new Error('aborted'), response: undefined }),
+          )
+        }),
+      )
+      const pending = sendAiRequest({ feature: 'assistant', prompt: 'hello' })
+      await vi.advanceTimersByTimeAsync(20_000)
+      const result = await pending
+      expect(result).toMatchObject({ ok: false, code: 'unavailable' })
+      expect((result as { error: string }).error).toMatch(/timed out/i)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('maps a not_configured chat result instead of faking a reply', async () => {

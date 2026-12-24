@@ -25,6 +25,12 @@ export interface AiProviderStatus {
   provider: AiProviderId
   /** Honest reason when unavailable, e.g. "No AI provider configured". */
   detail: string
+  /**
+   * True only when the gateway answered. False when the probe itself
+   * failed (no session, network error, timeout) — in that case
+   * `configured: false` means "unknown", not "no provider".
+   */
+  reachable?: boolean
 }
 
 export type AiGatewayResult =

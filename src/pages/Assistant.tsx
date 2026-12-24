@@ -7,7 +7,7 @@ export function Assistant() {
     <div className="space-y-6">
       <PageHeader
         title="LeakLens Assistant"
-        description="Guidance on features, findings, terminology and navigation — from a verified knowledge base until an AI provider is connected."
+        description="Guidance on features, findings, terminology and navigation — live AI answers when a provider is connected, labelled built-in knowledge-base answers otherwise."
       />
       <Card className="h-[calc(100vh-13rem)] min-h-[420px] overflow-hidden">
         <AssistantPanel />
