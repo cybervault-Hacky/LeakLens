@@ -35,6 +35,20 @@ describe('AI gateway client — honest unavailable state', () => {
     fake.invoke.mockResolvedValue({ data: null, error: new Error('Failed to fetch') })
     expect(await sendAiRequest({ feature: 'assistant', prompt: 'hello' })).toMatchObject({ ok: false, code: 'unavailable' })
   })
+
+  it('preserves rate_limited responses from the shared limiter', async () => {
+    fake.invoke.mockResolvedValue({ data: { ok: false, code: 'rate_limited', error: 'Too many AI requests.' }, error: null })
+    expect(await sendAiRequest({ feature: 'assistant', prompt: 'hello' })).toMatchObject({ ok: false, code: 'rate_limited' })
+  })
+
+  it('redacts secrets before the prompt leaves the client', async () => {
+    fake.invoke.mockResolvedValue({ data: { ok: false, code: 'not_configured', error: 'No AI provider is configured.' }, error: null })
+    await sendAiRequest({ feature: 'assistant', prompt: 'my password=hunter2 and token: eyJabc.def.ghi' })
+    const sent = fake.invoke.mock.calls[0][1].body as { prompt: string }
+    expect(sent.prompt).not.toContain('hunter2')
+    expect(sent.prompt).not.toContain('eyJabc')
+    expect(sent.prompt).toContain('[REDACTED]')
+  })
 })
 
 describe('redaction', () => {

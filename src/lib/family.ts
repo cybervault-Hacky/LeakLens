@@ -1,5 +1,4 @@
 import { supabase, isSupabaseConfigured } from './supabase'
-import { ensureUserId } from './supabase'
 
 /**
  * Family Safety — membership, invitations and consent.
@@ -38,6 +37,8 @@ export interface FamilyInvitation {
   role: FamilyRole
   status: 'pending' | 'accepted' | 'rejected' | 'revoked'
   createdAt: string
+  /** Pending invitations expire after 7 days (migration 0010). */
+  expiresAt?: string
 }
 
 export type FamilyResult<T> =
@@ -74,19 +75,18 @@ function notDemo(): boolean {
 
 export async function createFamilyGroup(name: string): Promise<FamilyResult<FamilyGroup>> {
   if (!notDemo()) return { ok: false, reason: 'demo' }
-  const userId = await ensureUserId()
-  if (!userId) return { ok: false, reason: 'auth', detail: 'Sign in to create a family group.' }
-  const { data, error } = await supabase!
-    .from('family_groups')
-    .insert({ name: name.trim(), created_by: userId })
-    .select('*')
-    .single()
-  if (error || !data) return { ok: false, reason: 'error', detail: error?.message ?? 'Could not create the group.' }
-  // Owner membership.
-  await supabase!.from('family_members').insert({ group_id: data.id, user_id: userId, email: null, role: 'owner' })
+  // Groups and the initial owner membership are created atomically by the
+  // create_family_group SECURITY DEFINER RPC (migration 0010). Direct
+  // family_members inserts are no longer permitted by RLS.
+  const { data, error } = await supabase!.rpc('create_family_group', { p_name: name.trim() })
+  if (error) return { ok: false, reason: 'error', detail: error.message }
+  const payload = data as { ok?: boolean; code?: string; error?: string; id?: string; name?: string; created_by?: string; created_at?: string } | null
+  if (!payload?.ok || !payload.id) {
+    return { ok: false, reason: payload?.code === 'unauthenticated' ? 'auth' : 'error', detail: payload?.error ?? 'Could not create the group.' }
+  }
   return {
     ok: true,
-    data: { id: data.id, name: data.name, createdBy: data.created_by, createdAt: data.created_at },
+    data: { id: payload.id, name: payload.name ?? name.trim(), createdBy: payload.created_by ?? '', createdAt: payload.created_at ?? new Date().toISOString() },
   }
 }
 
@@ -159,37 +159,29 @@ export async function loadMyInvitations(): Promise<FamilyResult<FamilyInvitation
       role: row.role as FamilyRole,
       status: row.status as FamilyInvitation['status'],
       createdAt: row.created_at,
+      expiresAt: (row as { expires_at?: string }).expires_at,
     })),
   }
 }
 
-/** Accept an invitation: verifies the hash, then records membership + consent. */
+/**
+ * Accept an invitation through the accept_family_invitation SECURITY
+ * DEFINER RPC (migration 0010). All authorization — JWT identity, invitee
+ * email match, pending status, expiry, and the SHA-256 code check — happens
+ * server-side. The client never supplies a role or group id, and direct
+ * family_members inserts are denied by RLS.
+ */
 export async function acceptInvitation(invitationId: string, code: string): Promise<FamilyResult<void>> {
   if (!notDemo()) return { ok: false, reason: 'demo' }
-  const userId = await ensureUserId()
-  if (!userId) return { ok: false, reason: 'auth', detail: 'Sign in to accept an invitation.' }
-  const { data: invitation, error } = await supabase!
-    .from('family_invitations')
-    .select('*')
-    .eq('id', invitationId)
-    .single()
-  if (error || !invitation) return { ok: false, reason: 'error', detail: 'Invitation not found.' }
-  if (invitation.status !== 'pending') return { ok: false, reason: 'error', detail: 'This invitation is no longer pending.' }
-  if ((await hashInviteCode(code)) !== invitation.code_hash) {
-    return { ok: false, reason: 'error', detail: 'That invitation code does not match. Ask the organiser to resend it.' }
-  }
-  const { data: userData } = await supabase!.auth.getUser()
-  if (!userData.user?.email || userData.user.email.toLowerCase() !== invitation.invitee_email) {
-    return { ok: false, reason: 'error', detail: 'This invitation was sent to a different email address. Sign in with that account.' }
-  }
-  const { error: memberError } = await supabase!.from('family_members').insert({
-    group_id: invitation.group_id,
-    user_id: userId,
-    email: userData.user.email,
-    role: invitation.role,
+  const { data, error } = await supabase!.rpc('accept_family_invitation', {
+    p_invitation_id: invitationId,
+    p_code: code.trim(),
   })
-  if (memberError) return { ok: false, reason: 'error', detail: memberError.message }
-  await supabase!.from('family_invitations').update({ status: 'accepted' }).eq('id', invitationId)
+  if (error) return { ok: false, reason: 'error', detail: error.message }
+  const payload = data as { ok?: boolean; code?: string; error?: string } | null
+  if (!payload?.ok) {
+    return { ok: false, reason: payload?.code === 'unauthenticated' ? 'auth' : 'error', detail: payload?.error ?? 'Could not accept the invitation.' }
+  }
   return { ok: true }
 }
 

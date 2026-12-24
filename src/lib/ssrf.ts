@@ -10,20 +10,21 @@
 const PRIVATE_V4_RANGES: Array<[number, number]> = [
   // [network address (as u32), mask]
   [0x00000000, 0xff000000], // 0.0.0.0/8 "this network"
-  [0x0a000000, 0xff000000], // 10.0.0.0/8
+  [0x0a000000, 0xff000000], // 10.0.0.0/8 private
+  [0x64400000, 0xffc00000], // 100.64.0.0/10 CGNAT shared address space
   [0x7f000000, 0xff000000], // 127.0.0.0/8 loopback
   [0xa9fe0000, 0xffff0000], // 169.254.0.0/16 link-local (incl. 169.254.169.254 metadata)
-  [0xac100000, 0xfff00000], // 172.16.0.0/12
-  [0xc0000000, 0xffffff00], // 192.0.0.0/24
-  [0xc0000200, 0xffffff00], // 192.0.2.0/24 TEST-NET-1
-  [0xc0a80000, 0xffff0000], // 192.168.0.0/16
+  [0xac100000, 0xfff00000], // 172.16.0.0/12 private
+  [0xc0000000, 0xffffff00], // 192.0.0.0/24 IETF protocol assignments
+  [0xc0000200, 0xffffff00], // 192.0.2.0/24 TEST-NET-1 (documentation)
+  [0xc0586300, 0xffffff00], // 192.88.99.0/24 6to4 relay (deprecated)
+  [0xc0a80000, 0xffff0000], // 192.168.0.0/16 private
   [0xc6120000, 0xfffe0000], // 198.18.0.0/15 benchmarking
-  [0xc6336400, 0xffffffff], // 198.51.100.0/24 TEST-NET-2
-  [0xc8150000, 0xfffe0000], // 198.51.100.0/15 (covers TEST-NET-3 203.0.113.0/24 below)
-  [0xcb007100, 0xffffff00], // 203.0.113.0/24 TEST-NET-3
+  [0xc6336400, 0xffffff00], // 198.51.100.0/24 TEST-NET-2 (documentation)
+  [0xcb007100, 0xffffff00], // 203.0.113.0/24 TEST-NET-3 (documentation)
   [0xe0000000, 0xf0000000], // 224.0.0.0/4 multicast
   [0xf0000000, 0xf0000000], // 240.0.0.0/4 reserved
-  [0xffffffff, 0xffffffff], // 255.255.255.255
+  [0xffffffff, 0xffffffff], // 255.255.255.255 broadcast
 ]
 
 export function parseIpv4(ip: string): number | null {
@@ -46,7 +47,9 @@ export function isPrivateIpv4(ip: string): boolean {
 }
 
 export function isPrivateIpv6(ip: string): boolean {
-  const normalized = ip.toLowerCase().split('%')[0]
+  // URL.hostname returns IPv6 literals bracketed ("[::1]") — un-bracket.
+  const unbraced = ip.startsWith('[') && ip.endsWith(']') ? ip.slice(1, -1) : ip
+  const normalized = unbraced.toLowerCase().split('%')[0]
   if (normalized === '::1' || normalized === '::') return true
   if (normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')) {
     return true // fe80::/10 link-local
@@ -56,6 +59,22 @@ export function isPrivateIpv6(ip: string): boolean {
   // IPv4-mapped ::ffff:a.b.c.d — judge the embedded IPv4.
   const mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
   if (mapped) return isPrivateIpv4(mapped[1])
+  // IPv4-mapped hex form ::ffff:7f00:1 — judge the embedded IPv4.
+  const hexMapped = normalized.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
+  if (hexMapped) {
+    const hi = parseInt(hexMapped[1], 16)
+    const lo = parseInt(hexMapped[2], 16)
+    return isPrivateIpv4(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`)
+  }
+  // 6to4 2002::/16 embeds an IPv4 address in the first two groups.
+  const sixToFour = normalized.match(/^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4}):/)
+  if (sixToFour) {
+    const hi = parseInt(sixToFour[1], 16)
+    const lo = parseInt(sixToFour[2], 16)
+    return isPrivateIpv4(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`)
+  }
+  if (normalized.startsWith('2001:db8')) return true // 2001:db8::/32 documentation
+  if (/^100:(0+):/.test(normalized) || normalized.startsWith('100::')) return true // 100::/64 discard-only
   return false
 }
 

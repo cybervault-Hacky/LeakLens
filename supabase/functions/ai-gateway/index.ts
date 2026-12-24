@@ -20,9 +20,12 @@ type Feature = 'assistant' | 'guardian-summary' | 'scam-explain' | 'footprint-su
 
 const ALLOWED: Feature[] = ['assistant', 'guardian-summary', 'scam-explain', 'footprint-summary', 'report-insights']
 const MAX_PROMPT = 2000
+const MAX_BODY_BYTES = 16 * 1024
+const RATE_LIMIT = Number(Deno.env.get('AI_RATE_LIMIT') ?? '12')
+const RATE_WINDOW_SECONDS = Number(Deno.env.get('AI_RATE_WINDOW_SECONDS') ?? '60')
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: CORS })
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, ...extraHeaders } })
 }
 
 /** Secrets that leaked into the payload are redacted server-side too. */
@@ -53,9 +56,26 @@ Deno.serve(async (req: Request) => {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return json({ ok: false, error: 'Authentication required.' }, 401)
 
+  const contentType = req.headers.get('Content-Type') ?? ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return json({ ok: false, error: 'Content-Type must be application/json.' }, 415)
+  }
+  const declaredLength = Number(req.headers.get('Content-Length') ?? '0')
+  if (declaredLength > MAX_BODY_BYTES) {
+    return json({ ok: false, error: 'Request body too large.' }, 413)
+  }
+  let rawBody: string
+  try {
+    rawBody = await req.text()
+  } catch {
+    return json({ ok: false, error: 'Invalid request body.' }, 400)
+  }
+  if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+    return json({ ok: false, error: 'Request body too large.' }, 413)
+  }
   let body: GatewayRequest
   try {
-    body = await req.json()
+    body = JSON.parse(rawBody) as GatewayRequest
   } catch {
     return json({ ok: false, error: 'Invalid request body.' }, 400)
   }
@@ -87,15 +107,21 @@ Deno.serve(async (req: Request) => {
   const transcript = messages.length ? messages.map((m) => `${m.role}: ${m.content}`).join('\n') : `user: ${prompt}`
   const fullPrompt = `${system}\n\n${transcript}`
 
-  // Rate limit: light in-memory counter per user (edge-isolate scoped).
-  const rl = ((globalThis as any).__aiRate ??= new Map<string, number[]>())
-  const now = Date.now()
-  const hits = (rl.get(user.id) ?? []).filter((t: number) => now - t < 60_000)
-  if (hits.length >= 12) return json({ ok: false, code: 'rate_limited', error: 'Too many AI requests in the last minute. Try again shortly.' }, 429)
-  rl.set(user.id, [...hits, now])
-
   if (!geminiKey && !groqKey) {
     return json({ ok: false, code: 'not_configured', error: 'No AI provider is configured yet. Use the deterministic assistant instead — it is labelled as such.' })
+  }
+
+  // Persistent, shared rate limiting via consume_rate_limit() (migration
+  // 0010). This replaces the old per-isolate in-memory counter, which
+  // reset on cold starts and differed between isolates. Fail closed.
+  const { data: allowed, error: rateError } = await supabase.rpc('consume_rate_limit', {
+    p_bucket_key: `ai-gateway:${user.id}`,
+    p_limit: RATE_LIMIT,
+    p_window_seconds: RATE_WINDOW_SECONDS,
+  })
+  if (rateError) return json({ ok: false, code: 'unavailable', error: 'Rate limiter unavailable. Try again shortly.' }, 503)
+  if (!allowed) {
+    return json({ ok: false, code: 'rate_limited', error: `Too many AI requests. Limit: ${RATE_LIMIT} per ${RATE_WINDOW_SECONDS} seconds.` }, 429, { 'Retry-After': String(RATE_WINDOW_SECONDS) })
   }
 
   // Gemini (primary) → Groq (fallback) provider slots. Kept deliberately
@@ -105,9 +131,11 @@ Deno.serve(async (req: Request) => {
     providers.push({
       name: 'gemini',
       call: () =>
-        fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+        fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          // Header-based key (x-goog-api-key) so the secret never appears
+          // in a URL, where it could be captured by logs.
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
           body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 600 } }),
         }),
     })

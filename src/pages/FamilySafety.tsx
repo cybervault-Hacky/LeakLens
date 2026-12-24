@@ -22,33 +22,68 @@ import {
   type FamilyMember,
 } from '../lib/family'
 
+function InviteForm({ groupId, onIssued }: { groupId: string; onIssued: (code: string) => void }) {
+  const toast = useToast()
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const issue = validateInviteEmail(email)
+    setError(issue)
+    if (issue) return
+    setBusy(true)
+    const result = await inviteFamilyMember(groupId, email, 'member')
+    setBusy(false)
+    if (result.ok && result.data) {
+      onIssued(result.data.code)
+      setEmail('')
+      toast('Invitation created — share the code with the person you invited. It expires in 7 days.', 'success')
+    } else {
+      setError(result.ok ? 'Could not create the invitation.' : `Could not invite: ${result.detail ?? 'unknown error'}`)
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-2 flex flex-wrap items-end gap-3">
+      <div className="min-w-[220px] flex-1">
+        <TextField label="Invitee email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={error ?? undefined} placeholder="family@example.com" />
+      </div>
+      <Button type="submit" disabled={busy}>Create invitation</Button>
+    </form>
+  )
+}
+
 export function FamilySafety() {
   const toast = useToast()
+  const [loading, setLoading] = useState(true)
   const [groups, setGroups] = useState<FamilyGroup[]>([])
   const [invitations, setInvitations] = useState<FamilyInvitation[]>([])
   const [membersByGroup, setMembersByGroup] = useState<Record<string, FamilyMember[]>>({})
   const [groupName, setGroupName] = useState('')
   const [groupError, setGroupError] = useState<string | null>(null)
-  const [inviteFor, setInviteFor] = useState('')
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteError, setInviteError] = useState<string | null>(null)
   const [issuedCode, setIssuedCode] = useState<{ groupId: string; code: string } | null>(null)
   const [acceptCodes, setAcceptCodes] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
   async function refresh() {
-    const [groupResult, inviteResult] = await Promise.all([loadMyFamilyGroups(), loadMyInvitations()])
-    if (groupResult.ok && groupResult.data) {
-      setGroups(groupResult.data)
-      const memberEntries = await Promise.all(
-        groupResult.data.map(async (group) => {
-          const members = await loadFamilyMembers(group.id)
-          return [group.id, members.ok && members.data ? members.data : []] as const
-        }),
-      )
-      setMembersByGroup(Object.fromEntries(memberEntries))
+    try {
+      const [groupResult, inviteResult] = await Promise.all([loadMyFamilyGroups(), loadMyInvitations()])
+      if (groupResult.ok && groupResult.data) {
+        setGroups(groupResult.data)
+        const memberEntries = await Promise.all(
+          groupResult.data.map(async (group) => {
+            const members = await loadFamilyMembers(group.id)
+            return [group.id, members.ok && members.data ? members.data : []] as const
+          }),
+        )
+        setMembersByGroup(Object.fromEntries(memberEntries))
+      }
+      if (inviteResult.ok && inviteResult.data) setInvitations(inviteResult.data)
+    } finally {
+      setLoading(false)
     }
-    if (inviteResult.ok && inviteResult.data) setInvitations(inviteResult.data)
   }
 
   useEffect(() => {
@@ -70,23 +105,6 @@ export function FamilySafety() {
       void refresh()
     } else {
       toast(result.reason === 'demo' ? 'Demo mode — family groups need Supabase.' : `Could not create group: ${result.detail ?? 'unknown error'}`, 'info')
-    }
-  }
-
-  async function onInvite(e: FormEvent) {
-    e.preventDefault()
-    const issue = validateInviteEmail(inviteEmail)
-    setInviteError(issue)
-    if (issue || !inviteFor) return
-    setBusy(true)
-    const result = await inviteFamilyMember(inviteFor, inviteEmail, 'member')
-    setBusy(false)
-    if (result.ok && result.data) {
-      setIssuedCode({ groupId: inviteFor, code: result.data.code })
-      setInviteEmail('')
-      toast('Invitation created — share the code with the person you invited.', 'success')
-    } else if (!result.ok) {
-      toast(`Could not invite: ${result.detail ?? 'unknown error'}`, 'info')
     }
   }
 
@@ -113,7 +131,7 @@ export function FamilySafety() {
           <ul className="mt-4 space-y-4">
             {invitations.filter((i) => i.status === 'pending').map((invitation) => (
               <li key={invitation.id} className="rounded-lg border border-line bg-surface-2 p-4">
-                <p className="text-sm text-ink">Invitation to join as <span className="font-medium">{invitation.role}</span> · sent {new Date(invitation.createdAt).toLocaleDateString()}</p>
+                <p className="text-sm text-ink">Invitation to join as <span className="font-medium">{invitation.role}</span> · sent {new Date(invitation.createdAt).toLocaleDateString()}{invitation.expiresAt ? ` · expires ${new Date(invitation.expiresAt).toLocaleDateString()}` : ''}</p>
                 <p className="mt-1 text-xs text-ink-muted">Enter the code the organiser shared to accept. Rejecting is final for this invitation.</p>
                 <div className="mt-3 flex flex-wrap items-end gap-2">
                   <div className="min-w-[200px] flex-1">
@@ -139,7 +157,9 @@ export function FamilySafety() {
         </Card>
       )}
 
-      {groups.length === 0 ? (
+      {loading ? (
+        <Card className="p-6 text-sm text-ink-muted">Loading your family groups…</Card>
+      ) : groups.length === 0 ? (
         <Card className="p-6 text-sm text-ink-muted">No family groups yet. Create one above, then invite members by email.</Card>
       ) : (
         groups.map((group) => (
@@ -165,12 +185,7 @@ export function FamilySafety() {
             </ul>
 
             <h3 className="mt-5 text-xs font-medium uppercase tracking-wide text-ink-subtle">Invite a member</h3>
-            <form onSubmit={onInvite} className="mt-2 flex flex-wrap items-end gap-3">
-              <div className="min-w-[220px] flex-1">
-                <TextField label="Invitee email" type="email" value={inviteEmail} onChange={(e) => { setInviteEmail(e.target.value); setInviteFor(group.id) }} error={inviteError ?? undefined} placeholder="family@example.com" />
-              </div>
-              <Button type="submit" disabled={busy} onClick={() => setInviteFor(group.id)}>Create invitation</Button>
-            </form>
+            <InviteForm groupId={group.id} onIssued={(code) => setIssuedCode({ groupId: group.id, code })} />
             {issuedCode?.groupId === group.id && (
               <p role="status" className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-surface-2 p-3 text-sm text-ink">
                 <KeyRound className="h-4 w-4 shrink-0 text-brand-600" />

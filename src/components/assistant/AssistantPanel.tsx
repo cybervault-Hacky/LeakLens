@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Loader2, SendHorizontal, Sparkles, X } from 'lucide-react'
+import { Loader2, SendHorizontal, Sparkles, Trash2, X } from 'lucide-react'
 import { answerQuestion, SUGGESTED_QUESTIONS } from '../../lib/ai/assistantEngine'
 import { getAiProviderStatus, sendAiRequest } from '../../lib/ai/gateway'
 import { cn } from '../../lib/utils'
@@ -86,6 +86,25 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
             {aiConfigured ? 'AI provider connected' : 'Deterministic assistant — no AI provider configured yet'}
           </p>
         </div>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!window.confirm('Clear your assistant chat history? This only removes locally stored messages — it does not affect your scans, reports, or settings.')) return
+              setMessages([])
+              try {
+                window.localStorage.removeItem(HISTORY_KEY)
+              } catch {
+                // clearing is best-effort
+              }
+            }}
+            aria-label="Clear chat history"
+            title="Clear chat history"
+            className="rounded-lg p-2 text-ink-subtle hover:bg-surface-2 hover:text-ink focus-ring"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close assistant" className="rounded-lg p-2 text-ink-subtle hover:bg-surface-2 hover:text-ink focus-ring">
             <X className="h-4 w-4" />
