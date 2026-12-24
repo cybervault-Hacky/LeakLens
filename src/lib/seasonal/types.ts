@@ -70,6 +70,61 @@ export interface DecorationConfig {
   count: number
 }
 
+/**
+ * Seasonal Event AI — structured, validated visual configuration.
+ *
+ * Safety: this shape only ever renders after `validateSeasonalAiConfig`
+ * accepts it against a strict allowlist (sticker ids, hex accents,
+ * placements, densities, and a markup-free greeting). Model output can
+ * therefore never inject HTML/CSS/JS or alter navigation, permissions or
+ * app logic. When no provider is configured or validation fails, the
+ * deterministic `fallbackSeasonalAiConfig` preset is used instead.
+ */
+
+/** Static sticker assets (inline SVG only — never external files). */
+export type StickerId =
+  | 'wreath'
+  | 'pine-branch'
+  | 'holly'
+  | 'bell'
+  | 'ornament'
+  | 'star'
+  | 'diya'
+  | 'lantern'
+  | 'petal-branch'
+  | 'color-dot'
+  | 'pumpkin'
+  | 'leaf'
+  | 'flag'
+  | 'spark'
+  | 'snowflake'
+
+export type SeasonalAiPlacement =
+  | 'corners'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right'
+
+export type SeasonalAiDensity = 'subtle' | 'standard'
+
+export interface SeasonalAiConfig {
+  /** Must match the event the config was requested for. */
+  eventId: string
+  /** Accent for light mode — allowlisted hex only. */
+  accentLight: string
+  /** Accent for dark mode — allowlisted hex only. */
+  accentDark: string
+  /** 1–4 static sticker assets, in display order. */
+  stickers: StickerId[]
+  placement: SeasonalAiPlacement
+  density: SeasonalAiDensity
+  /** Optional short greeting — plain text only, no markup. */
+  greeting?: string
+}
+
+export type SeasonalAiSource = 'ai' | 'fallback'
+
 /** User preference — persisted under `leaklens.seasonal.v1`. */
 export interface SeasonalPreference {
   /** automatic = live schedule + country detection; on = force-enabled; off = nothing. */

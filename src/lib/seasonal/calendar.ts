@@ -115,15 +115,127 @@ export function activeEvent(
     (e) => eventMatchesCountry(e, cc) && isEventActive(e, date),
   )
   if (active.length === 0) return null
-  // Priority first, then calendar order for stable ties.
-  let winner = active[0]
-  let winnerIdx = calendar.indexOf(active[0])
-  for (let i = 1; i < active.length; i += 1) {
-    const idx = calendar.indexOf(active[i])
-    if (active[i].priority > winner.priority || (active[i].priority === winner.priority && idx < winnerIdx)) {
-      winner = active[i]
+  return pickWinner(active, calendar)
+}
+
+/** Priority first, then calendar order for stable ties. */
+function pickWinner(
+  candidates: SeasonalEvent[],
+  calendar: SeasonalEvent[],
+): SeasonalEvent {
+  let winner = candidates[0]
+  let winnerIdx = calendar.indexOf(candidates[0])
+  for (let i = 1; i < candidates.length; i += 1) {
+    const idx = calendar.indexOf(candidates[i])
+    if (candidates[i].priority > winner.priority || (candidates[i].priority === winner.priority && idx < winnerIdx)) {
+      winner = candidates[i]
       winnerIdx = idx
     }
   }
   return winner
+}
+
+// ---------------------------------------------------------------------------
+// Lead-in activation — events become eligible this many days before their
+// official start. All arithmetic stays in LOCAL civil dates (the same
+// convention windowRange uses); no UTC conversion is introduced, so a
+// "10 days before" boundary is always the same calendar day the event
+// itself uses. The Seasonal Event Engine remains the authority for dates,
+// countries and activation — this only widens eligibility, never overrides
+// a user's Off setting (that is enforced by SeasonalMount / resolve).
+// ---------------------------------------------------------------------------
+
+export const LEAD_IN_DAYS = 10
+
+/** The next window start for an event at or after `fromDate` (local date). */
+export function nextOccurrenceStart(
+  event: SeasonalEvent,
+  fromDate: Date,
+  calendarYearBase: number = fromDate.getFullYear(),
+): { start: Date; end: Date } | null {
+  // Check the surrounding years so rollover windows (Dec 31 → Jan 2) and
+  // windows that started this year but are still upcoming both resolve.
+  for (const y of [calendarYearBase - 1, calendarYearBase, calendarYearBase + 1]) {
+    const range = windowRange(event.window, y)
+    if (range && range.start.getTime() >= startOfDay(fromDate).getTime()) return range
+  }
+  return null
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+}
+
+/** True when `date` is in the lead-in before an event's window (not inside it). */
+export function isInLeadIn(
+  event: SeasonalEvent,
+  date: Date,
+  leadDays: number = LEAD_IN_DAYS,
+): boolean {
+  if (isEventActive(event, date)) return false
+  const start = nextOccurrenceStart(event, date)?.start
+  if (!start) return false
+  const activation = new Date(start)
+  activation.setDate(activation.getDate() - leadDays)
+  return startOfDay(date).getTime() >= activation.getTime() && startOfDay(date).getTime() < start.getTime()
+}
+
+/**
+ * The highest-priority event currently in its lead-in window for the
+ * visitor's country — used to activate eligible events 10 days early.
+ */
+export function leadInEvent(
+  country: string | null,
+  date: Date,
+  leadDays: number = LEAD_IN_DAYS,
+  calendar: SeasonalEvent[] = EVENT_CALENDAR,
+): SeasonalEvent | null {
+  const cc = normalizeCountry(country)
+  const candidates = calendar.filter(
+    (e) => eventMatchesCountry(e, cc) && isInLeadIn(e, date, leadDays),
+  )
+  if (candidates.length === 0) return null
+  return pickWinner(candidates, calendar)
+}
+
+export interface UpcomingEvent {
+  event: SeasonalEvent
+  /** Official window start (local date). */
+  start: Date
+  /** Local date decorations become eligible (start − leadDays). */
+  activationDate: Date
+  /** Whole days from `date` until the activation date (≤ 0 = already eligible). */
+  daysUntilActivation: number
+}
+
+/**
+ * The soonest event for the visitor's country (by window start), including
+ * events already in lead-in. Returns null when no configured window exists
+ * in the next year — never guesses a date for an unknown year.
+ */
+export function upcomingEvent(
+  country: string | null,
+  date: Date,
+  leadDays: number = LEAD_IN_DAYS,
+  calendar: SeasonalEvent[] = EVENT_CALENDAR,
+): UpcomingEvent | null {
+  const cc = normalizeCountry(country)
+  let best: UpcomingEvent | null = null
+  for (const event of calendar) {
+    if (!eventMatchesCountry(event, cc)) continue
+    const range = nextOccurrenceStart(event, date)
+    if (!range) continue
+    const activationDate = new Date(range.start)
+    activationDate.setDate(activationDate.getDate() - leadDays)
+    const candidate: UpcomingEvent = {
+      event,
+      start: range.start,
+      activationDate,
+      daysUntilActivation: Math.round(
+        (startOfDay(activationDate).getTime() - startOfDay(date).getTime()) / 86400000,
+      ),
+    }
+    if (!best || candidate.start.getTime() < best.start.getTime()) best = candidate
+  }
+  return best
 }

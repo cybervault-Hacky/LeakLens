@@ -145,3 +145,60 @@
     transform-origin: top right;
   }
 }
+
+/* ---- Seasonal AI sticker clusters (static, premium-minimal) ---- */
+
+.seasonal-sticker-cluster {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  pointer-events: none;
+  opacity: 0.85;
+  z-index: 30;
+}
+
+.seasonal-sticker-cluster svg {
+  display: block;
+  flex: none;
+}
+
+.seasonal-sticker-top-left {
+  top: 10px;
+  left: 12px;
+}
+
+.seasonal-sticker-top-right {
+  top: 10px;
+  right: 12px;
+}
+
+.seasonal-sticker-bottom-left {
+  bottom: 10px;
+  left: 12px;
+}
+
+.seasonal-sticker-bottom-right {
+  bottom: 10px;
+  right: 12px;
+}
+
+.seasonal-sticker-greeting {
+  position: absolute;
+  top: 48px;
+  left: 14px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Mobile: keep a single top-left cluster only — avoid crowding content. */
+@media (max-width: 640px) {
+  .seasonal-sticker-top-right,
+  .seasonal-sticker-bottom-left,
+  .seasonal-sticker-bottom-right {
+    display: none;
+  }
+}
